@@ -280,7 +280,7 @@ code and a short message, which must not include on-disk paths.
 - **The upstream supply chain.** The checksum pins which release is shipped; it does not vouch
   for what is in it. The bundle's service worker and its third-party code are trusted as shipped.
 - **Outbound requests from the browser.** RustGIS loads basemaps and whatever URLs a project
-  names, and at start-up the v0.6.0 bundle itself fetches from `assets.rustgis.app` (icons) and
+  names, and at start-up the v0.10.0 bundle itself fetches from `assets.rustgis.app` (icons) and
   `plugins.rustgis.app` (seen in the local browser pass). Nothing here restricts that; the
   shell's CSP is `frame-ancestors` only, because a stricter policy would have to be kept in
   step with upstream.

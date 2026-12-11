@@ -2,13 +2,13 @@
   "system_id": "de",
   "name": "MESA RustGIS (read-only)",
   "description": "RustGIS, a web GIS, with a read-only Data Store panel: browse and open data, with uploads and new folders turned off. For analyses you share with other people.",
-  "version": "0.6.0-1",
+  "version": "0.10.0-1",
   "tools": [
     {
       "id": "REPLACE_WITH_TOOL_ID",
       "name": "mesa-rustgis",
       "type": "interactive",
-      "version": "0.6.0-1",
+      "version": "0.10.0-1",
       "interactive": true
     }
   ],

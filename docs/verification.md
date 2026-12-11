@@ -92,6 +92,12 @@ through "Open in new map", B13 by button and B15. Firefox and WebKit ran the ove
 the first run only (the app does not start without WebGL there), so U9 stays open for them and
 for a desktop browser with a GPU.
 
+Re-run on 2026-12-10 for the bump to upstream v0.10.0 (image `319036ea77c0`, same Playwright and
+Chromium): B1, B2, B3, B4 (Ctrl+A and Ctrl+S only), B5, a GeoJSON through "Open in new map", B8
+(17 requests, all 206), B9 (383 requests, all 206; 69 at v0.6.0), B13 by button (700,000 bytes at
+`RGIS_MAX_CHUNK=262144`, sha256 equal), the `.rgis` half of B23 (the link only, not the click),
+and that the service worker registers: all pass. The other rows were not repeated on v0.10.0.
+
 | # | Step | Expected | Result |
 |---|---|---|---|
 | B1 | Load `/` | App renders; "Data Store" tab visible on the right edge; no console errors from `/host/` | pass |
