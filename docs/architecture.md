@@ -1,7 +1,7 @@
 # Architecture contract
 
 This is the binding contract for `mesa-rustgis-app` milestones M1 and M3: the unpatched upstream
-RustGIS v0.6.0 web bundle, the `rgis-host` file service, and the launch-mode overlay. Code and this
+RustGIS v0.10.0 web bundle, the `rgis-host` file service, and the launch-mode overlay. Code and this
 document must agree; change the document first.
 
 **MUST**, **MUST NOT** and **MAY** are normative. **UNVERIFIED** marks an assumption about the
@@ -49,7 +49,7 @@ One container, one process, one port.
 | `RGIS_MAX_UPLOAD` | `0` | Largest uploaded file, bytes. `0` is unlimited. |
 | `RGIS_MAX_PROJECT` | `268435456` | Largest file the project route rewrites, bytes. |
 | `RGIS_VERSION` | `dev` | Image version (the `VERSION` file). Set by the Dockerfile. |
-| `RGIS_UPSTREAM` | `unknown` | Upstream tag (`v0.6.0`). Set by the Dockerfile. |
+| `RGIS_UPSTREAM` | `unknown` | Upstream tag (`v0.10.0`). Set by the Dockerfile. |
 | `RGIS_MODE` | `launch` | `launch` or `bridge`. The Dockerfile sets `bridge` only for a source build (M4). |
 
 An invalid numeric value or `RGIS_MODE` is a start-up error (exit 2). The DE injects only
@@ -210,7 +210,7 @@ A query string that does not parse, or that gives a parameter more than once, is
     {"id": "scratch", "label": "Session Scratch", "path": "/scratch", "writable": true, "exists": true}
   ],
   "limits": {"maxChunk": 8388608, "maxUpload": 0, "maxProject": 268435456, "maxOpen": 16},
-  "versions": {"api": 1, "host": "0.6.0-1", "upstream": "v0.6.0"}
+  "versions": {"api": 1, "host": "0.10.0-1", "upstream": "v0.10.0"}
 }
 ```
 
@@ -449,7 +449,7 @@ Error responses carry their class's headers.
 
 ## 5. Static files
 
-Mirrors upstream `packaging/docker/nginx.conf` at v0.6.0.
+Mirrors upstream `packaging/docker/nginx.conf` at v0.10.0 (unchanged since v0.6.0).
 
 - Served from `RGIS_APP_DIR`. `/` and `/index.html` both serve `index.html`; any query string is
   ignored. Any other path that is a directory, is missing, has a `.`-prefixed segment, or ends in
@@ -462,7 +462,7 @@ Mirrors upstream `packaging/docker/nginx.conf` at v0.6.0.
   `q=0`, serve the `.gz` bytes with `Content-Encoding: gzip` and the original file's
   `Content-Type`. `Vary: Accept-Encoding` is sent whenever a `.gz` sibling exists. The bundle's
   subresource-integrity hashes still pass, because the browser checks the decoded bytes.
-  A compressed response carries the `.gz` file's `Content-Length` (so the 17 MB wasm download
+  A compressed response carries the `.gz` file's `Content-Length` (so the 29 MB wasm download
   shows progress) and ignores `Range`: it is always the whole file, `200`.
 - `ETag` as for `/fs`, computed from the file actually sent.
 - `Content-Type` by extension, from this table only:
@@ -501,7 +501,7 @@ Two files, `latest/host/rustgis-host.js` and `latest/host/rustgis-host.css`, ser
 - The script is a classic, parser-blocking script: no `defer`, `async` or `type="module"`. It
   therefore runs before upstream's module script, which the key rule below depends on.
 - Idempotent: if the file already contains `data-rgis-host`, it exits 0 and changes nothing.
-- Exits 1, changing nothing, unless `</head>` occurs exactly once. (v0.6.0: once.)
+- Exits 1, changing nothing, unless `</head>` occurs exactly once. (v0.10.0: once.)
 - Nothing else in the bundle is modified. The image gzips `index.html` after injection.
 
 ### Script rules
@@ -590,11 +590,11 @@ projectLaunchUrl(p) = location.origin + "/?project=" + queryValue(projectUrl(p))
 
 - The address is encoded twice on purpose: once per path segment to form the URL, once as a whole
   to form the query value. Upstream splits the query on `&` and applies `decodeURIComponent` once,
-  leaving `+` literal (v0.6.0 `web.rs:278`); `encodeURIComponent` never emits a bare `+`, `&` or
+  leaving `+` literal (v0.10.0 `web.rs:223`); `encodeURIComponent` never emits a bare `+`, `&` or
   `#`. Example: `/iplant/home/alice/a b+c.tif` gives
   `data=https%3A%2F%2Fhost%2Ffs%2Fiplant%2Fhome%2Falice%2Fa%2520b%252Bc.tif`.
 - `queryValue` hides the word `webgl`: upstream switches to its WebGL backend when the raw query
-  string *contains* `webgl` anywhere (v0.6.0 `web.rs:114`, a substring test, not a parameter
+  string *contains* `webgl` anywhere (v0.10.0 `web.rs:131`, a substring test, not a parameter
   lookup), so a file or folder named `webgl-demos` would silently turn WebGPU off. `%77` is `w`;
   upstream's `decodeURIComponent` restores the name.
 - `keep` carries over `webgl`, `gpu` and `lang` from the current `location.search`: each matching
@@ -674,12 +674,12 @@ projectLaunchUrl(p) = location.origin + "/?project=" + queryValue(projectUrl(p))
 ### Keyboard and focus
 
 Typing, clicking and scrolling in the overlay must not reach the egui canvas, and upstream must
-not swallow editing keys meant for overlay inputs. Read from eframe 0.37.0
+not swallow editing keys meant for overlay inputs. Read from eframe 0.37.0 (v0.10.0 ships 0.38.0; not re-read, re-confirmed by the browser pass)
 (`crates/eframe/src/web/events.rs`) and v0.6.0 `web.rs`: eframe takes `keydown`, `keyup`,
 `pointerdown`, `wheel`, touch-start and drops on the **canvas** only; clipboard events and
 pointer/touch move and release on `document`, acting only while the canvas has focus or the
 pointer is over it; and upstream adds a **`window` capture-phase `keydown`** listener that calls
-`preventDefault()` on its Ctrl/⌘ shortcuts (`web.rs:1277`).
+`preventDefault()` on its Ctrl/⌘ shortcuts (`web.rs:1584` at v0.10.0).
 
 - At script evaluation (before upstream starts) the overlay adds one `window` capture-phase
   `keydown` listener. For an event whose target is inside `#rgis-host-root` it calls
@@ -727,20 +727,20 @@ Shared facts the builders rely on:
 - Build context is `latest/` (as in `../rstudio`). The Dockerfile copies `server/`, `host/` and
   `inject.sh` from it. `VERSION` and `UPSTREAM_REF` are outside the context and reach the build
   as build args.
-- `VERSION`: one line, `<upstream version>-<n>`, now `0.6.0-1`. `de/tool.json` (`version`,
+- `VERSION`: one line, `<upstream version>-<n>`, now `0.10.0-1`. `de/tool.json` (`version`,
   `container.image.tag`) and `de/app*.json` (`version`, `tools[0].version`) carry the same
   value; `pr.yml` fails when they differ.
 - `UPSTREAM_REF`: shell-sourceable `KEY=value` lines; the build args have the same names:
 
   ```
-  RUSTGIS_TAG=v0.6.0
-  RUSTGIS_COMMIT=6db08fe7203a54d568deeefcc21f6a7dcc38f26a
-  RUSTGIS_WEB_ZIP_SHA256=302bbf07f3fd4025fcb1c37e37df819f318a2ec8668b1cbabeb4037cdc07d152
+  RUSTGIS_TAG=v0.10.0
+  RUSTGIS_COMMIT=88ddc3cd56033c78807213dbd5cf0c41f4ccb2b7
+  RUSTGIS_WEB_ZIP_SHA256=04ace3e1ba5ba92afd1a6b34e84a43da6281b92b9b3a88862ed789d5142ba0d0
   ```
 
   The zip is
-  `https://github.com/opengeos/RustGIS/releases/download/v0.6.0/RustGIS-0.6.0-web.zip` (flat
-  archive, 17,171,884 bytes).
+  `https://github.com/opengeos/RustGIS/releases/download/v0.10.0/RustGIS-0.10.0-web.zip` (flat
+  archive, 29,519,392 bytes).
 - Image layout: `/opt/rustgis/bin/rgis-host`; `/opt/rustgis/app/` holds the unzipped bundle, the
   injected `index.html`, and `host/rustgis-host.{js,css}`; `WORKDIR /home/rustgis/data-store`
   (empty: the DE mounts a per-analysis volume there); `ENV HOME=/home/rustgis`.

@@ -2,7 +2,7 @@
 
 #### Description and Quick Start
 
-[RustGIS](https://github.com/opengeos/RustGIS) is a GIS that runs in the browser. This app serves RustGIS 0.6.0 together with a **Data Store** panel, so maps can be built from files in your CyVerse Data Store without downloading them first.
+[RustGIS](https://github.com/opengeos/RustGIS) is a GIS that runs in the browser. This app serves RustGIS 0.10.0 together with a **Data Store** panel, so maps can be built from files in your CyVerse Data Store without downloading them first.
 
 1. Launch the app with **Mount data store in analysis** left on (the default), and open the analysis when it is ready. The map opens in a browser tab.
 2. Click the **Data Store** tab on the right edge. The panel lists five locations:

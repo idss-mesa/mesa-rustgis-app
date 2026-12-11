@@ -4,7 +4,7 @@
 
 ![platforms](https://img.shields.io/badge/platforms-linux%2Famd64-blue) ![registry](https://img.shields.io/badge/registry-harbor.cyverse.org%2Fvice%2Fmesa--rustgis-0a7bbb) ![license](https://img.shields.io/badge/license-Apache--2.0-green)
 
-Built from the unmodified `RustGIS-0.6.0-web.zip` release of [opengeos/RustGIS](https://github.com/opengeos/RustGIS) (tag `v0.6.0`), pinned by SHA-256 in [`UPSTREAM_REF`](UPSTREAM_REF).
+Built from the unmodified `RustGIS-0.10.0-web.zip` release of [opengeos/RustGIS](https://github.com/opengeos/RustGIS) (tag `v0.10.0`), pinned by SHA-256 in [`UPSTREAM_REF`](UPSTREAM_REF).
 
 ## Status
 
@@ -23,7 +23,7 @@ Nothing has been pushed to Harbor or registered in the DE yet. Everything this R
 
 | Part | What it is |
 | --- | --- |
-| **RustGIS Web** | The upstream v0.6.0 browser app: one Rust/egui WebAssembly binary drawing on a `<canvas>`. Unchanged, apart from one injected line in `index.html` that loads the overlay. |
+| **RustGIS Web** | The upstream v0.10.0 browser app: one Rust/egui WebAssembly binary drawing on a `<canvas>`. Unchanged, apart from one injected line in `index.html` that loads the overlay. |
 | **`rgis-host`** | A small Go server (standard library only). It serves the app, serves Data Store files at `/fs/<path>` with byte-range support, and has a JSON API for listing, creating folders and resumable upload. |
 | **Overlay** | `rustgis-host.js` and `rustgis-host.css`: the Data Store panel, plain DOM over the canvas, no framework and no build step. |
 
@@ -159,7 +159,7 @@ The definitions are in [`de/`](de/): `tool.json`, `app.json`, `app-readonly.json
 | Setting | Value |
 | --- | --- |
 | DE app | **MESA RustGIS** (not registered yet) |
-| DE tool | `mesa-rustgis`, version = the image tag (`0.6.0-1`) |
+| DE tool | `mesa-rustgis`, version = the image tag (`0.10.0-1`) |
 | Image | `harbor.cyverse.org/vice/mesa-rustgis:<VERSION>` |
 | Type | interactive (`interactive: true`) |
 | Network mode | `bridge` |
