@@ -48,7 +48,7 @@ RUN find /web -type f \( -name '*.wasm' -o -name '*.js' -o -name '*.css' -o -nam
     chmod -R u=rwX,go=rX /web
 
 # ---- host: the rgis-host binary (Go standard library only, so the build needs no network) ----
-FROM golang:1.27.3@sha256:e519d3b0a5b285e5aa53ab9eef02bc6bbb9cb04608389b743a136a9ce75f0d1e AS host
+FROM golang:1.27.5@sha256:69a66737734b5ce5a8fd0d5f4a6f2cfa052d4c5771d9617947b0603680551deb AS host
 ENV CGO_ENABLED=0 GOTOOLCHAIN=local GOPROXY=off GOFLAGS=-buildvcs=false
 WORKDIR /src
 COPY server/ ./
