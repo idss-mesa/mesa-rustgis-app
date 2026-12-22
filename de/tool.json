@@ -1,6 +1,6 @@
 {
   "name": "mesa-rustgis",
-  "version": "0.6.0-1",
+  "version": "0.10.0-1",
   "description": "MESA RustGIS: the RustGIS web GIS (opengeos/RustGIS) with a CyVerse Data Store panel for browsing, opening and uploading data",
   "type": "interactive",
   "interactive": true,
@@ -8,7 +8,7 @@
   "container": {
     "image": {
       "name": "harbor.cyverse.org/vice/mesa-rustgis",
-      "tag": "0.6.0-1"
+      "tag": "0.10.0-1"
     },
     "network_mode": "bridge",
     "working_directory": "/home/rustgis/data-store",

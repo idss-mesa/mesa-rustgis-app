@@ -13,7 +13,7 @@ plan and nothing in it is implemented.
 | File | Content | Now |
 |---|---|---|
 | `UPSTREAM_REF` | `RUSTGIS_TAG`, `RUSTGIS_COMMIT`, `RUSTGIS_WEB_ZIP_SHA256`: shell-sourceable `KEY=value` lines, passed to the build as build args of the same names | `v0.6.0`, `6db08fe7203a54d568deeefcc21f6a7dcc38f26a`, `302bbf07…d152` |
-| `VERSION` | `<upstream version>-<n>`. `n` starts at 1 for each upstream version and counts this repository's releases on it | `0.6.0-1` |
+| `VERSION` | `<upstream version>-<n>`. `n` starts at 1 for each upstream version and counts this repository's releases on it | `0.10.0-1` |
 
 - The zip is `https://github.com/opengeos/RustGIS/releases/download/<tag>/RustGIS-<version>-web.zip`.
   The build downloads it and fails unless its SHA-256 equals `RUSTGIS_WEB_ZIP_SHA256`.
@@ -38,25 +38,25 @@ plan and nothing in it is implemented.
 ## 2. What this repository depends on upstream for
 
 A new upstream release can break the image without failing the build. These are the behaviours
-relied on, with where they were read at v0.6.0. Re-check each on a bump.
+relied on, with where they were read at v0.6.0 and re-checked at v0.10.0 (line numbers are v0.10.0 unless marked). Re-check each on a bump.
 
-| Dependency | Read from (v0.6.0) | Used by | How to re-check |
+| Dependency | Read from | Used by | How to re-check |
 |---|---|---|---|
 | The release has a `RustGIS-<version>-web.zip` asset, a flat archive with `index.html` at the top | release assets | Dockerfile | `unzip -l` |
 | `index.html` contains `</head>` exactly once | bundle | `inject.sh` (exits 1 otherwise) | the build |
 | Hashed asset names match `-[0-9a-f]{8,}(_bg)?\.(js\|wasm)$`; everything else must not be cached long | `packaging/docker/nginx.conf` | static cache rules | diff upstream `nginx.conf` between the tags |
 | No COOP/COEP or other special response headers are required | `packaging/docker/nginx.conf` | static headers | same diff |
-| `?data=<url>`: split on `&`, decoded once, `+` literal, at most 16, absolute `http(s)` only, ignored when `project=` is present | `apps/rustgis-web/src/web.rs` (~line 278) | overlay URL builders, the 16 cap | read the function; browser pass B8 to B11 |
-| A project is opened only by `?project=`; the same address as `?data=` is parsed as a data file and fails | `web.rs:128`, `200` | "Open in new map" on a project file uses the project URL | browser pass B23 |
+| `?data=<url>`: split on `&`, decoded once, `+` literal, at most 16, absolute `http(s)` only, ignored when `project=` is present | `apps/rustgis-web/src/web.rs` (~line 223) | overlay URL builders, the 16 cap | read the function; browser pass B8 to B11 |
+| A project is opened only by `?project=`; the same address as `?data=` is parsed as a data file and fails | `web.rs:146` | "Open in new map" on a project file uses the project URL | browser pass B23 |
 | A Shapefile is given by its `.shp` address; the `.dbf`, `.shx`, `.prj`, `.cpg` are fetched from beside it, and a part given on its own is refused | `crates/data/src/io.rs` (`shapefile_part_urls`, ~line 235) | overlay leaves selected parts out of the launch URL | browser pass B24 |
-| **Quirk:** the WebGL backend is chosen when the raw query string *contains* `webgl` anywhere, a substring test (`query().contains("webgl")`), not a parameter lookup | `web.rs:114` | overlay writes `webgl` inside an address as `%77ebgl` | read `start()`; browser pass B25. If upstream makes it a parameter lookup, `queryValue` can go |
-| `?project=<url>`: one plain `GET`; project named from the last URL segment, not decoded; a raw space in the address is refused | `lib.rs` (~3133, ~5377) | project route, overlay URL builders | browser pass B19 |
+| **Quirk:** the WebGL backend is chosen when the raw query string *contains* `webgl` anywhere, a substring test (`query().contains("webgl")`), not a parameter lookup | `web.rs:131` | overlay writes `webgl` inside an address as `%77ebgl` | read `start()`; browser pass B25. If upstream makes it a parameter lookup, `queryValue` can go |
+| `?project=<url>`: one plain `GET`; project named from the last URL segment, not decoded; a raw space in the address is refused | `lib.rs` (~3133, ~5377 at v0.6.0; not re-read at v0.10.0) | project route, overlay URL builders | browser pass B19 |
 | A saved `.rgis` keeps URLs only for layers read by range; layers downloaded whole are stored in the project | a project saved at v0.6.0 | project route (what there is to rewrite) | browser pass B19 |
 | `webgl`, `gpu`, `lang` query parameters | `web.rs` | carried over by the overlay | read |
 | Data requests must not be redirected | `web.rs` fetch code | no-redirect rule | read; rule holds regardless |
-| A `window` capture-phase `keydown` listener that calls `preventDefault` on Ctrl/⌘ shortcuts | `web.rs:1277` | overlay key handling | browser pass B3 to B5 |
-| eframe's event targets: keys, `pointerdown`, wheel on the canvas; clipboard and pointer release on `document` | eframe 0.37.0 `crates/eframe/src/web/events.rs` | overlay focus and event rules | check the eframe version in upstream `Cargo.lock`; browser pass B3 to B7 |
-| Element ids `rustgis_canvas`, `rustgis_loading`, `rustgis_update`, `rfd-overlay` | `index.html`, rfd | overlay (focuses the canvas, avoids the others) | grep the new bundle |
+| A `window` capture-phase `keydown` listener that calls `preventDefault` on Ctrl/⌘ shortcuts | `web.rs:1584` | overlay key handling | browser pass B3 to B5 |
+| eframe's event targets: keys, `pointerdown`, wheel on the canvas; clipboard and pointer release on `document` | eframe 0.37.0 `crates/eframe/src/web/events.rs` (v0.10.0 uses eframe 0.38.0: source not re-read, behaviour confirmed by the browser pass) | overlay focus and event rules | check the eframe version in upstream `Cargo.lock`; browser pass B3 to B7 |
+| Element ids `rustgis_canvas`, `rustgis_loading`, `rustgis_update`, `rfd-overlay` (v0.10.0 adds `rustgis_local`, the notice for a page opened from `file:`) | `index.html`, rfd | overlay (focuses the canvas, avoids the others) | grep the new bundle |
 | `localStorage` keys start with `rustgis.` | source | overlay stays out of them | grep |
 | `sw.js` caches only the app shell | `sw.js` in the bundle | `/fs`, `/api`, `/host` must reach the network | read the new `sw.js` |
 | Event `TrunkApplicationStarted` | Trunk | bridge detection (inert until M4) | grep `index.html` |
@@ -154,7 +154,7 @@ is off. Estimated at 150 to 250 lines:
 | Patch | Content |
 |---|---|
 | `0001` | New `src/host.rs`: JavaScript externs for `window.rustgisHost.pick` / `.save`, and a command queue |
-| `0002` | Hook in `open_async` (v0.6.0 `web.rs`, about line 1129): call `pick` when it is a function, else upstream's picker |
+| `0002` | Hook in `open_async` (v0.10.0 `web.rs`, about line 1419): call `pick` when it is a function, else upstream's picker |
 | `0003` | Hook in `download()` (about line 1223): call `save` when it is a function, else upstream's download |
 | `0004` | Drain the queue in `WebShell::logic`; export `rustgis_host_run(command, paramsJson)` |
 
