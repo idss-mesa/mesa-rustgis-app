@@ -33,7 +33,7 @@ Base image: Ubuntu 26.04 with `tini`. The server runs as `rustgis` (uid 1000) on
 
 `harbor.cyverse.org/vice/mesa-rustgis:<VERSION>-gpu` ([`gpu/`](gpu/)), for the DE app **MESA RustGIS (GPU)**, is the CPU image plus [Ollama](https://ollama.com) and a model for RustGIS's **AI Assistant**. The page, the Data Store panel, the port and the working directory are the same. Maps draw in the user's browser in both; the server's GPU runs the model.
 
-- **Nothing to set up.** `gpu/rustgis-ollama.js` chooses the model in the assistant's settings before RustGIS starts. A provider, model or pause setting the user has saved is kept.
+- **Nothing to set up.** `gpu/rustgis-ollama.js` chooses the model in the assistant's settings before RustGIS starts. A provider, address, model or pause setting the user has saved is kept.
 - **Private.** Ollama listens on loopback only. `rgis-host` passes on two calls, `GET /ollama/v1/models` and `POST /ollama/v1/chat/completions`, under the same origin checks as `/fs`; everything else is 404, because Ollama has no login and its other calls change models. Ollama's cloud models are switched off. Prompts stay in the analysis unless the user picks another provider.
 - **Model:** `gemma4:12b` (Apache-2.0), in the image, pinned by manifest checksum in [`gpu/MODEL`](gpu/MODEL). It uses about 9 GB of a 16 GB GPU with a 32,768-token context. On eight map requests asked twice with RustGIS's real tools (2026-12-23, Tesla T4), the first step was right 16 of 16 times; `gpt-oss:20b` got 14 (one of its misses a time-out while loading) and `qwen3.5:9b` 10 to 12, inventing tools. Repeat such a test before changing it.
 - **Reasoning is off** (`RGIS_OLLAMA_REASONING=none`), because RustGIS has no setting for it with Ollama and small models can reason for minutes.
@@ -175,7 +175,7 @@ The definitions are in [`de/`](de/): `tool.json`, `app.json`, `app-readonly.json
 | Setting | Value |
 | --- | --- |
 | DE app | **MESA RustGIS** (public, id `41755840-fe37-11f1-b047-008cfa5ae3e1`) |
-| DE tool | `mesa-rustgis`, version = the image tag (`0.10.0-5`) |
+| DE tool | `mesa-rustgis`, version = the image tag (`0.10.0-6`) |
 | Image | `harbor.cyverse.org/vice/mesa-rustgis:<VERSION>` |
 | Type | interactive (`interactive: true`) |
 | Network mode | `bridge` |
