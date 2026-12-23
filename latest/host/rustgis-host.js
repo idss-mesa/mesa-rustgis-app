@@ -166,6 +166,7 @@
     message: null, // {text, kind, url}
     hint: "",
     lastFocus: null,
+    pick: null, // upstream's file input, while its request is answered from this panel
   };
   const uploads = [];
   let pumping = false;
@@ -246,6 +247,10 @@
       u.close,
     ]);
 
+    u.pickText = el("span", "pick-text");
+    u.pickLocal = el("button", "btn", { id: "pick-local", type: "button", text: "Open from this computer" });
+    u.pick = el("div", "", { id: "pick", hidden: "" }, [u.pickText, u.pickLocal]);
+
     u.roots = el("nav", "", { id: "roots", "aria-label": "Locations" });
     u.crumbs = el("nav", "", { id: "crumbs", "aria-label": "Current folder" });
     u.filter = el("input", "input", { id: "filter", type: "text", placeholder: "Filter by name", "aria-label": "Filter by name", autocomplete: "off", spellcheck: "false" });
@@ -274,6 +279,7 @@
     u.drop = el("div", "drop", { "aria-hidden": "true", text: "Drop files to upload here" });
     u.panel = el("section", "", { id: "panel", role: "dialog", "aria-modal": "true", "aria-labelledby": P + "title", tabindex: "-1", hidden: "" }, [
       header,
+      u.pick,
       u.roots,
       el("div", "nav", null, [u.crumbs, u.filter]),
       u.body,
@@ -287,6 +293,7 @@
 
     u.backdrop.addEventListener("click", close);
     u.close.addEventListener("click", close);
+    u.pickLocal.addEventListener("click", pickLocal);
     u.refresh.addEventListener("click", () =>
       ensureSession(true)
         .then(() => state.path && load(state.path, true))
@@ -393,6 +400,7 @@
 
   function close() {
     if (!ui || !state.open) return;
+    cancelPick();
     state.open = false;
     ui.panel.hidden = true;
     ui.backdrop.hidden = true;
@@ -403,6 +411,75 @@
   }
 
   const toggle = () => (state.open ? close() : open());
+
+  // ---------------------------------------------------------------- upstream's Open and Add Data
+
+  // Upstream opens files through rfd: an <input id="rfd-input" type="file"> which it clicks, and
+  // which can only show this computer. Its requests to open a project or data are answered with
+  // this panel instead. The others (a tool's input, a style, a picture, a plugin, delimited text)
+  // need the file handed back to the dialog that asked, which the panel cannot do; they are left
+  // alone. Only "data" and "shapefile" take several files and offer .shp.
+  function pickKind(input) {
+    const exts = input.accept.toLowerCase().split(",").map((x) => x.trim());
+    if (exts.includes(".rgis")) return "project";
+    return input.multiple && exts.includes(".shp") ? "data" : "";
+  }
+
+  const hasStore = () => !!host.session && host.session.roots.some((r) => r.exists && r.id !== "scratch");
+  const PICK_TEXT = {
+    project: "Tick a .rgis or .rgispkg project below, or:",
+    data: "Tick the files to open from the Data Store, or:",
+  };
+  let passPick = false;
+
+  // Capture phase at the window: preventDefault() on the click is what keeps the browser's own
+  // file dialog closed, whether upstream or the user clicked the input.
+  window.addEventListener(
+    "click",
+    (e) => {
+      const input = e.target;
+      if (passPick || !(input instanceof HTMLInputElement) || input.id !== "rfd-input") return;
+      const kind = pickKind(input);
+      // Without a Data Store the panel has nothing to offer; this computer is the right answer.
+      if (!kind || !ui || expired || !hasStore()) return;
+      e.preventDefault();
+      if (state.pick !== input) cancelPick();
+      state.pick = input;
+      // rfd shows its own prompt, above this panel, when the page has had no recent user action.
+      const prompt = input.closest("#rfd-overlay");
+      if (prompt) prompt.classList.add("hidden");
+      ui.pickText.textContent = PICK_TEXT[kind];
+      ui.pick.hidden = false;
+      open();
+    },
+    true
+  );
+
+  function endPick() {
+    const input = state.pick;
+    state.pick = null;
+    if (ui) ui.pick.hidden = true;
+    return input;
+  }
+
+  // rfd takes "cancel" on its input as the user closing the file dialog, and cleans up.
+  function cancelPick() {
+    const input = endPick();
+    if (input && input.isConnected) input.dispatchEvent(new Event("cancel"));
+  }
+
+  // Runs in the button's click, so the browser still allows the file dialog.
+  function pickLocal() {
+    const input = endPick();
+    close();
+    if (!input || !input.isConnected) return;
+    passPick = true;
+    try {
+      input.click();
+    } finally {
+      passPick = false;
+    }
+  }
 
   const focusables = () =>
     Array.from(ui.panel.querySelectorAll("a[href], button:not([disabled]), input:not([disabled])")).filter((n) => n.getClientRects().length);

@@ -128,6 +128,10 @@ and that the service worker registers: all pass. The other rows were not repeate
 | B26 | Upload a file while the answer to its `commit=1` request is dropped after the server handled it (Playwright: `route.fetch()` then `route.abort()`) | The item ends as "Uploaded" with no Replace/Skip question: `HEAD`, `PUT` 409 `exists`, then `stat` 200 | pass (service worker blocked) |
 | B27 | Upload with every `PUT` answered `502 {"error":{"code":"store_error"}}` (stubbed) | Two attempts, about 1 s apart, then the item fails with "The Data Store refused or failed the operation (permission, quota or connection)" | pass (service worker blocked) |
 | B28 | A container with no `/data-store` | The panel's top level says the Data Store is not mounted and names the "Mount data store in analysis" option; only Session Scratch is enabled | pass |
+| B29 | Ctrl+O on the map; `Esc`; Ctrl+O again; then **Open project** on a ticked `.rgis` | The panel opens with the "Open from this computer" bar and no browser file dialog; `Esc` closes it and leaves no `#rfd-overlay`; the second time works the same; the project is fetched from `/api/v1/project/` | pass on `0.10.0-2` (2026-12-22, software WebGL, Chromium) |
+| B30 | **Add Data** on the Home ribbon, then **Open from this computer**, choose a GeoJSON | Panel first, then the browser's dialog (several files allowed); the layer is added to the current map | pass, as B29 |
+| B31 | Upstream's other file requests: a tool's file input, Add Delimited Text, a picture, a plugin | The browser's file dialog, not the panel | pass with stand-in `#rfd-input` elements carrying upstream's `accept` and `multiple`; not run from RustGIS's own dialogs |
+| B32 | Ctrl+O in a container with no `/data-store` | The browser's file dialog | pass, as B29 |
 
 ## 2. In the DE (M2)
 

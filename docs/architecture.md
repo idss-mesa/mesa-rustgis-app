@@ -210,7 +210,7 @@ A query string that does not parse, or that gives a parameter more than once, is
     {"id": "scratch", "label": "Session Scratch", "path": "/scratch", "writable": true, "exists": true}
   ],
   "limits": {"maxChunk": 8388608, "maxUpload": 0, "maxProject": 268435456, "maxOpen": 16},
-  "versions": {"api": 1, "host": "0.10.0-1", "upstream": "v0.10.0"}
+  "versions": {"api": 1, "host": "0.10.0-2", "upstream": "v0.10.0"}
 }
 ```
 
@@ -521,7 +521,8 @@ Two files, `latest/host/rustgis-host.js` and `latest/host/rustgis-host.css`, ser
 - Its only `localStorage` key is `rgis-host.dock` (where the user dragged the toggle). It does
   not read or write keys starting with `rustgis.`, and does not touch
   upstream's elements (`#rustgis_canvas`, `#rustgis_loading`, `#rustgis_update`, `#rfd-overlay`)
-  other than focusing the canvas.
+  other than focusing the canvas and answering rfd's file requests ("Upstream's Open and Add
+  Data" below).
 - The overlay always builds URLs from `location.origin`. If `session.origin` differs, it logs one
   `console.warn` (the project rewrite would then target the wrong origin).
 - CSS: every selector starts with `#rgis-host-root`. No rules for `html`, `body` or `canvas`. No
@@ -540,6 +541,7 @@ fixed (tests use them):
 | `rgis-host-panel` | Drawer from the right, `role="dialog"`, `aria-modal="true"`, `hidden` when closed. Width `min(480px, 100vw)`. |
 | `rgis-host-close` | `button` that closes the panel. |
 | `rgis-host-refresh` | `button` that reloads the session (roots can appear after start) and the current listing. |
+| `rgis-host-pick`, `rgis-host-pick-local` | Bar shown while the panel answers a file request of upstream's, and its `button` "Open from this computer". |
 | `rgis-host-roots` | Root list. A root with `exists: false` is shown disabled. |
 | `rgis-host-crumbs` | Breadcrumb of the current directory. |
 | `rgis-host-filter` | `input type="text"`: filters the loaded listing by name, case-insensitive. |
@@ -612,6 +614,18 @@ projectLaunchUrl(p) = location.origin + "/?project=" + queryValue(projectUrl(p))
 - **No Data Store**: when no root other than `scratch` has `exists: true`, the top level says
   that the Data Store is not mounted and that the app must be launched with the DE's "Mount data
   store in analysis" option on (U12).
+- **Upstream's Open and Add Data**: upstream asks for files through rfd, which clicks an
+  `<input id="rfd-input" type="file">`. A `window` capture-phase `click` listener calls
+  `preventDefault()` on that click, so the browser's file dialog stays closed, hides rfd's own
+  prompt, and opens the panel with the `rgis-host-pick` bar.
+  1. Only requests to open a project (`accept` has `.rgis`) or data (`multiple`, and `accept` has
+     `.shp`) are answered. All others need the file returned to the dialog that asked, which
+     launch mode does not do; they keep the browser's dialog. So does every request when no root
+     other than `scratch` exists, before the session has loaded, or after it has expired.
+  2. **Open from this computer** closes the panel and clicks the same input again, this time let
+     through: the file goes to upstream as if the overlay were not there.
+  3. Closing the panel dispatches `cancel` on the input, which rfd takes as a cancelled dialog.
+  4. Files ticked in the panel open as below: in a new map, not in the current one.
 - **Open in new map**: its `href` is kept current as the selection changes; a plain click
   navigates this tab, and the browser's own modifiers open a new tab. When it cannot act it has
   no `href`, `aria-disabled="true"`, and the status line says why. The panel states that the
@@ -727,7 +741,7 @@ Shared facts the builders rely on:
 - Build context is `latest/` (as in `../rstudio`). The Dockerfile copies `server/`, `host/` and
   `inject.sh` from it. `VERSION` and `UPSTREAM_REF` are outside the context and reach the build
   as build args.
-- `VERSION`: one line, `<upstream version>-<n>`, now `0.10.0-1`. `de/tool.json` (`version`,
+- `VERSION`: one line, `<upstream version>-<n>`, now `0.10.0-2`. `de/tool.json` (`version`,
   `container.image.tag`) and `de/app*.json` (`version`, `tools[0].version`) carry the same
   value; `pr.yml` fails when they differ.
 - `UPSTREAM_REF`: shell-sourceable `KEY=value` lines; the build args have the same names:
