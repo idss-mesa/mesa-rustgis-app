@@ -31,7 +31,7 @@ lint:
 	docker run --rm -i -v "$(CURDIR)/.hadolint.yaml:/.hadolint.yaml:ro" "$(hadolint_image)" \
 		hadolint --config /.hadolint.yaml - < "$(context)/Dockerfile"
 	docker run --rm -v "$(CURDIR):/mnt:ro" -w /mnt "$(shellcheck_image)" \
-		latest/inject.sh ci/test-cpu.sh ci/fixtures/make-data-store.sh ci/fixtures/make-range-fixtures.sh \
+		latest/inject.sh latest/rgis-entry.sh ci/test-cpu.sh ci/fixtures/make-data-store.sh ci/fixtures/make-range-fixtures.sh \
 		scripts/upstream.sh scripts/push.sh
 
 # The fixture is built inside the image as root and handed to uid 1000, so it works whatever the

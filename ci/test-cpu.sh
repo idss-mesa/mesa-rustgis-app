@@ -72,12 +72,12 @@ expect() {
 }
 
 # start NAME DOCKER_ARGS... — a container as VICE runs it: uid 1000, read-only root filesystem, a
-# writable working directory. The short health interval lets the run see the health status.
+# writable working directory and /tmp (the metrics beacon keeps its lock there). The short health interval lets the run see the health status.
 start() {
   local name=$1
   shift
   docker run -d --name "$name" --user 1000 --read-only --health-interval=2s \
-    --tmpfs /home/rustgis/data-store:uid=1000,gid=1000,mode=0755 \
+    --tmpfs /home/rustgis/data-store:uid=1000,gid=1000,mode=0755 --tmpfs /tmp \
     -p 127.0.0.1::8080 "$@" "$img" >/dev/null
 }
 
@@ -115,7 +115,7 @@ start "$rw" "${vice[@]}" -e RGIS_MAX_CHUNK=262144 -e RGIS_ALLOWED_HOSTS=a0123abc
   fail_early "docker run failed"
 start "$ro" "${vice[@]}" -e RGIS_READONLY=1 || fail_early "docker run failed (read-only)"
 # No Data Store and no user: the app must still come up.
-start "$bare" || fail_early "docker run failed (no Data Store)"
+start "$bare" -e MESA_METRICS_DISABLE=1 || fail_early "docker run failed (no Data Store)"
 base=$(base_of "$rw") || fail_early "rgis-host did not answer /healthz"
 robase=$(base_of "$ro") || fail_early "read-only rgis-host did not answer /healthz"
 barebase=$(base_of "$bare") || fail_early "rgis-host without a Data Store did not answer /healthz"
@@ -129,8 +129,27 @@ echo "-- process"
 check "runs as uid 1000" 1000 "$(docker exec "$rw" id -u 2>&1)"
 docker exec "$rw" /opt/rustgis/bin/rgis-host healthcheck >/dev/null 2>&1
 check "rgis-host healthcheck exits 0" 0 "$?"
-check "entrypoint is tini -g" "/usr/bin/tini -g -- /opt/rustgis/bin/rgis-host" \
+check "entrypoint" /opt/rustgis/bin/rgis-entry \
   "$(docker inspect -f '{{join .Config.Entrypoint " "}}' "$img")"
+check "pid 1 is tini -g with rgis-host" "/usr/bin/tini -g -- /opt/rustgis/bin/rgis-host " \
+  "$(docker exec "$rw" cat /proc/1/cmdline 2>&1 | tr '\0' ' ')"
+
+echo "-- metrics beacon"
+# The first line is printed at start; only a container that never prints one waits the 30 s.
+line=""
+for _ in $(seq 30); do
+  line=$(docker logs "$rw" 2>/dev/null | grep '^MESA_METRICS v1 {' | tail -1)
+  [ -z "$line" ] || break
+  sleep 1
+done
+check "beacon prints a sample the portal can read" "true true []" \
+  "$(jq -r '"\(.t > 0) \(.mem > 0) \(.gpus)"' <<<"${line#MESA_METRICS v1 }" 2>/dev/null)"
+# The beacon's short-lived $(...) subshells share its command line, so a match whose parent is a
+# beacon is left out.
+check "one beacon, as uid 1000" 1000 "$(docker top "$rw" -eo uid,pid,ppid,args | awk '
+  $4 == "/bin/sh" && $5 == "/usr/local/bin/mesa-metrics.sh" { uid[$2] = $1; parent[$2] = $3 }
+  END { for (p in parent) if (!(parent[p] in parent)) print uid[p] }')"
+check "MESA_METRICS_DISABLE=1: no beacon" 0 "$(docker logs "$bare" 2>/dev/null | grep -c '^MESA_METRICS')"
 
 echo "-- static"
 req "$base/healthz"

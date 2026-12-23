@@ -9,9 +9,11 @@ Discovery Environment (DE) that the M2 spike has to measure; section 9 lists the
 
 ## 1. Process model
 
-One container, one process, one port.
+One container, one server, one port.
 
-- Entrypoint: `tini -g -- /opt/rustgis/bin/rgis-host`, as uid:gid `1000:1000`. No nginx, no iRODS
+- Entrypoint: `/opt/rustgis/bin/rgis-entry`, as uid:gid `1000:1000`. It starts the metrics beacon
+  (`/usr/local/bin/mesa-metrics.sh`, log lines only) in the background and then execs
+  `tini -g -- /opt/rustgis/bin/rgis-host`, which is process 1. No nginx, no iRODS
   credentials, no FUSE: the DE's CSI driver provides the mount.
 - `rgis-host` with no arguments serves HTTP. `rgis-host healthcheck` requests
   `http://127.0.0.1:<port of RGIS_ADDR>/healthz` and exits 0 on a 200, 1 otherwise (the image
@@ -210,7 +212,7 @@ A query string that does not parse, or that gives a parameter more than once, is
     {"id": "scratch", "label": "Session Scratch", "path": "/scratch", "writable": true, "exists": true}
   ],
   "limits": {"maxChunk": 8388608, "maxUpload": 0, "maxProject": 268435456, "maxOpen": 16},
-  "versions": {"api": 1, "host": "0.10.0-2", "upstream": "v0.10.0"}
+  "versions": {"api": 1, "host": "0.10.0-3", "upstream": "v0.10.0"}
 }
 ```
 
@@ -741,7 +743,7 @@ Shared facts the builders rely on:
 - Build context is `latest/` (as in `../rstudio`). The Dockerfile copies `server/`, `host/` and
   `inject.sh` from it. `VERSION` and `UPSTREAM_REF` are outside the context and reach the build
   as build args.
-- `VERSION`: one line, `<upstream version>-<n>`, now `0.10.0-2`. `de/tool.json` (`version`,
+- `VERSION`: one line, `<upstream version>-<n>`, now `0.10.0-3`. `de/tool.json` (`version`,
   `container.image.tag`) and `de/app*.json` (`version`, `tools[0].version`) carry the same
   value; `pr.yml` fails when they differ.
 - `UPSTREAM_REF`: shell-sourceable `KEY=value` lines; the build args have the same names:

@@ -17,7 +17,7 @@ Built from the unmodified `RustGIS-0.10.0-web.zip` release of [opengeos/RustGIS]
 | M5 | Published image and public DE app, example data, portal listing | planned |
 | M6 | Optional: preferences kept in the Data Store, autosave, auto-open of DE inputs | planned |
 
-Nothing has been pushed to Harbor or registered in the DE yet. Everything this README says about the DE (mount layout, proxy behaviour, upload sizes) comes from reading sources and is marked unverified in [`docs/architecture.md`](docs/architecture.md) section 9 until M2 measures it.
+The image is on Harbor, and **MESA RustGIS** has been public in the DE since 2026-12-23 (first as `0.10.0-2`). The M2 checks behind the DE's proxy, including those marked ◆ in [`docs/verification.md`](docs/verification.md), have not been recorded yet. Everything this README says about the DE (mount layout, proxy behaviour, upload sizes) comes from reading sources and is marked unverified in [`docs/architecture.md`](docs/architecture.md) section 9 until M2 measures it.
 
 ## What's inside
 
@@ -54,7 +54,8 @@ flowchart LR
   host --> scratch
 ```
 
-- One container, one process, one port. `tini -g -- /opt/rustgis/bin/rgis-host`.
+- One container, one server, one port. `rgis-entry` starts the metrics beacon in the background, then becomes `tini -g -- /opt/rustgis/bin/rgis-host`.
+- **Metrics beacon.** `/usr/local/bin/mesa-metrics.sh`, the same script as in the other MESA apps, prints one `MESA_METRICS v1 {...}` line to the container log every 10 s (CPU, memory, disk and network counters). The MESA Portal draws Analyses › Monitor › Usage from them. It opens no port. `MESA_METRICS_DISABLE=1` turns it off, and it stays off when `/tmp` is not writable. `latest/mesa-metrics.sh` is a byte-for-byte copy of `deploy/vice/mesa-metrics.sh` in idss-mesa/mesa-portal: change it there first.
 - RustGIS opens remote data only by absolute `http(s)` URL. The panel builds same-origin URLs of the form `https://<analysis host>/fs/iplant/home/<user>/dem.tif`, so formats that support range reads are read in place from the mount and never copied through the browser's local disk.
 - In launch mode (the unpatched bundle) the panel cannot add a layer to the running map. "Open in new map" reloads the page with `?data=<url>` (up to 16) or `?project=<url>`, which upstream reads at start-up.
 - Each analysis gets a new host name, and RustGIS projects store URL layers by absolute address. `GET /api/v1/project/<path>.rgis` therefore serves a project with stale `/fs/` origins rewritten to the current one.
@@ -160,8 +161,8 @@ The definitions are in [`de/`](de/): `tool.json`, `app.json`, `app-readonly.json
 
 | Setting | Value |
 | --- | --- |
-| DE app | **MESA RustGIS** (not registered yet) |
-| DE tool | `mesa-rustgis`, version = the image tag (`0.10.0-2`) |
+| DE app | **MESA RustGIS** (public, id `41755840-fe37-11f1-b047-008cfa5ae3e1`) |
+| DE tool | `mesa-rustgis`, version = the image tag (`0.10.0-3`) |
 | Image | `harbor.cyverse.org/vice/mesa-rustgis:<VERSION>` |
 | Type | interactive (`interactive: true`) |
 | Network mode | `bridge` |
@@ -171,9 +172,10 @@ The definitions are in [`de/`](de/): `tool.json`, `app.json`, `app-readonly.json
 | Working directory | `/home/rustgis/data-store` (must match the Dockerfile `WORKDIR`) |
 | UID | 1000 |
 | Entrypoint override | none |
-| CPU | 1 minimum, 2 maximum |
-| Memory | 2 GiB minimum, 4 GiB limit |
-| Disk | 10 GiB minimum |
+| CPU | no minimum, 32 maximum, as on the other Featured MESA apps |
+| Memory | no minimum, 128 GiB limit |
+| Disk | no minimum |
+| Time limit | 24 hours |
 | App parameters | none |
 
 Registration steps:

@@ -26,7 +26,7 @@ Good to know:
 - Files and folders whose names begin with a dot, and symbolic links, are not shown.
 - If an upload ends with "The Data Store refused or failed the operation", check that you may write to that folder and that you are within your quota.
 - Preferences and saved connections live in the browser and start empty in every new analysis.
-- Anyone you share the analysis with can read and write the same folders as you. Use **MESA RustGIS (read-only)** for analyses you intend to share.
+- Anyone you share the analysis with can read and write the same folders as you. Share it only with people you would give that access.
 
 #### Test Data
 

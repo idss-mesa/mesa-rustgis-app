@@ -85,6 +85,10 @@ RUN apt-get update && \
 
 COPY --from=host /out/rgis-host /opt/rustgis/bin/rgis-host
 COPY --from=web /web/ /opt/rustgis/app/
+# mesa-metrics.sh is a byte-for-byte copy of deploy/vice/mesa-metrics.sh in idss-mesa/mesa-portal:
+# change it there first. The portal's Usage charts read what it prints.
+COPY --chmod=755 mesa-metrics.sh /usr/local/bin/mesa-metrics.sh
+COPY --chmod=755 rgis-entry.sh /opt/rustgis/bin/rgis-entry
 
 ENV HOME=/home/rustgis \
     RGIS_VERSION=${VERSION} \
@@ -100,4 +104,4 @@ EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
     CMD ["/opt/rustgis/bin/rgis-host", "healthcheck"]
 
-ENTRYPOINT ["/usr/bin/tini", "-g", "--", "/opt/rustgis/bin/rgis-host"]
+ENTRYPOINT ["/opt/rustgis/bin/rgis-entry"]

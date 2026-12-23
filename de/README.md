@@ -1,8 +1,8 @@
 # DE definitions
 
 Request bodies for Terrain (`https://de.cyverse.org/terrain`). They must match the image: change
-them together with `latest/Dockerfile` and `VERSION`. None of this has been run against the DE yet
-(milestone M2, `docs/verification.md` part 2).
+them together with `latest/Dockerfile` and `VERSION`. The app and
+its tool are registered and public; the M2 checks (`docs/verification.md` part 2) are not recorded yet.
 
 | File | Use |
 |---|---|
@@ -37,6 +37,8 @@ jq --arg id "$tool_id" '.tools[0].id = $id' de/app.json |
 - **Versions**: `tool.json` (`version`, `container.image.tag`) and both app files (`version`,
   `tools[0].version`) must equal the `VERSION` file; `pr.yml` checks it. `scripts/upstream.sh
   bump` and `rebuild` change them together.
+- **Limits**: only `PATCH /admin/tools/<id>` (DE administrators) sets the 128 GiB memory limit and
+  `bridge` networking. `PATCH /tools/<id>` caps memory at 16 GiB and sets the network mode to `none`.
 - **New image version**: add a tool version and an app version labelled with the image tag. Do not
   edit existing ones.
 - Do not run vice-app-integrator's Dockerfile validation on this image: it requires GoCommands, the
