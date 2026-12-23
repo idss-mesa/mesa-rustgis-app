@@ -7,7 +7,7 @@
 # zip: the unpatched upstream release bundle. src (M4): a patched source build.
 ARG RUSTGIS_SOURCE=zip
 
-FROM ubuntu:24.04@sha256:73b999393d07f2bf65a40373778a44dc9a6d54ad7718d29247d8ff9413c4d6a8 AS base
+FROM ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd AS base
 
 # ---- web-zip: the upstream release bundle, checksum-verified, with the overlay tags injected ----
 FROM base AS web-zip
@@ -48,7 +48,7 @@ RUN find /web -type f \( -name '*.wasm' -o -name '*.js' -o -name '*.css' -o -nam
     chmod -R u=rwX,go=rX /web
 
 # ---- host: the rgis-host binary (Go standard library only, so the build needs no network) ----
-FROM golang:1.27.3@sha256:e519d3b0a5b285e5aa53ab9eef02bc6bbb9cb04608389b743a136a9ce75f0d1e AS host
+FROM golang:1.27.5@sha256:3e9fdd830830e9c6005d172aefd8a14aa1fd193c9975c6cb244b7810173f6d1a AS host
 ENV CGO_ENABLED=0 GOTOOLCHAIN=local GOPROXY=off GOFLAGS=-buildvcs=false
 WORKDIR /src
 COPY server/ ./
@@ -74,7 +74,7 @@ LABEL org.label-schema.name="CyVerse VICE MESA RustGIS" \
       org.cyverse.mesa.rustgis.upstream-tag="${RUSTGIS_TAG}" \
       org.cyverse.mesa.rustgis.upstream-commit="${RUSTGIS_COMMIT}"
 
-# ubuntu:24.04 ships an `ubuntu` user at uid 1000; VICE runs the tool as 1000, so that id is ours.
+# ubuntu:26.04 ships an `ubuntu` user at uid 1000; VICE runs the tool as 1000, so that id is ours.
 RUN apt-get update && \
     apt-get install -y --no-install-recommends tini && \
     rm -rf /var/lib/apt/lists/* && \

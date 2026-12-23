@@ -212,7 +212,7 @@ A query string that does not parse, or that gives a parameter more than once, is
     {"id": "scratch", "label": "Session Scratch", "path": "/scratch", "writable": true, "exists": true}
   ],
   "limits": {"maxChunk": 8388608, "maxUpload": 0, "maxProject": 268435456, "maxOpen": 16},
-  "versions": {"api": 1, "host": "0.10.0-3", "upstream": "v0.10.0"}
+  "versions": {"api": 1, "host": "0.10.0-4", "upstream": "v0.10.0"}
 }
 ```
 
@@ -743,7 +743,7 @@ Shared facts the builders rely on:
 - Build context is `latest/` (as in `../rstudio`). The Dockerfile copies `server/`, `host/` and
   `inject.sh` from it. `VERSION` and `UPSTREAM_REF` are outside the context and reach the build
   as build args.
-- `VERSION`: one line, `<upstream version>-<n>`, now `0.10.0-3`. `de/tool.json` (`version`,
+- `VERSION`: one line, `<upstream version>-<n>`, now `0.10.0-4`. `de/tool.json` (`version`,
   `container.image.tag`) and `de/app*.json` (`version`, `tools[0].version`) carry the same
   value; `pr.yml` fails when they differ.
 - `UPSTREAM_REF`: shell-sourceable `KEY=value` lines; the build args have the same names:
@@ -764,12 +764,12 @@ Shared facts the builders rely on:
   `.js`, `.css`, `.html`, `.txt` and `.webmanifest` file under `/opt/rustgis/app`.
 - The image sets `RGIS_VERSION` (from `VERSION`), `RGIS_UPSTREAM` (from `RUSTGIS_TAG`) and
   `RGIS_MODE=launch`.
-- The server is built with `golang:1.27.3` (the fleet's `GO_VERSION`) in `server/`:
+- The server is built with `golang:1.27.5` in `server/`:
   `CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o <out>/rgis-host .`, after
   `go vet ./... && go test ./...`. Tests need no network, use only `t.TempDir()`, and pass both as
   root and as uid 1000.
 - Go is compiled and tested only in a container:
-  `docker run --rm -v "$PWD/latest/server:/src" -w /src golang:1.27.3 sh -c 'go vet ./... && go test ./...'`.
+  `docker run --rm -v "$PWD/latest/server:/src" -w /src golang:1.27.5 sh -c 'go vet ./... && go test ./...'`.
   `make test-server` does this with the exact image (digest included) named in the Dockerfile's
   `host` stage, as root and as uid 1000.
 - Local run like the DE:

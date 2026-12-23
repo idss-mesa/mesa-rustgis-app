@@ -10,7 +10,7 @@ statement about the DE in this repository is an assumption; they are numbered U1
 ### 1.1 Server tests (automated)
 
 ```bash
-docker run --rm -v "$PWD/latest/server:/src" -w /src golang:1.27.3 sh -c 'go vet ./... && go test ./...'
+docker run --rm -v "$PWD/latest/server:/src" -w /src golang:1.27.5 sh -c 'go vet ./... && go test ./...'
 ```
 
 The host's Go is not used. The tests need no network, use only temporary directories, and must
