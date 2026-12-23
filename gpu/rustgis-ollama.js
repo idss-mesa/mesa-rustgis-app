@@ -7,9 +7,14 @@
   "use strict";
   const PRE = "rustgis.assistant_";
   try {
-    // Every analysis has its own address, so this one is always written.
-    localStorage.setItem(PRE + "url_ollama", location.origin + "/ollama/v1");
-    const defaults = { provider: "ollama", model_ollama: "@MODEL@", pause_ollama: "off" };
+    // Every analysis has its own address and so starts with no settings: the address written
+    // here is never another analysis's.
+    const defaults = {
+      url_ollama: location.origin + "/ollama/v1",
+      provider: "ollama",
+      model_ollama: "@MODEL@",
+      pause_ollama: "off",
+    };
     for (const [k, v] of Object.entries(defaults)) {
       if (localStorage.getItem(PRE + k) === null) localStorage.setItem(PRE + k, v);
     }

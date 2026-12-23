@@ -20,6 +20,8 @@ const maxChat = 64 << 20
 var errNoModel = &apiError{status: http.StatusServiceUnavailable, code: "model_unavailable",
 	msg: "The AI model on this analysis is not answering yet. Try again in a minute."}
 
+var errStopped = []byte(`{"error":{"message":"The AI model stopped answering."}}`)
+
 // serveOllama passes RustGIS's AI Assistant on to the Ollama server inside the
 // GPU image. Only the two calls the assistant makes exist here: Ollama has no
 // login, and its other calls download, replace and delete models. Without
@@ -86,7 +88,7 @@ func (s *server) serveOllama(w http.ResponseWriter, r *http.Request) {
 		Stream bool `json:"stream"`
 	}
 	_ = json.Unmarshal(body, &opts)
-	out := &eventStream{w: w, rc: http.NewResponseController(w)}
+	out := &eventStream{w: w, rc: http.NewResponseController(w), plain: !opts.Stream}
 	tick := time.NewTicker(s.cfg.ollamaPing)
 	defer tick.Stop()
 	var a answer
@@ -96,9 +98,7 @@ func (s *server) serveOllama(w http.ResponseWriter, r *http.Request) {
 		case <-tick.C:
 			// Reading a long conversation can take the model longer than the proxies in front of
 			// this server wait for a first byte.
-			if opts.Stream {
-				out.ping()
-			}
+			out.ping()
 		}
 	}
 	if a.err != nil {
@@ -106,7 +106,7 @@ func (s *server) serveOllama(w http.ResponseWriter, r *http.Request) {
 			log.Printf("ollama: %v", a.err)
 		}
 		if out.started {
-			out.fail([]byte(`{"error":{"message":"The AI model stopped answering."}}`))
+			out.fail(errStopped)
 		} else {
 			writeError(w, r, errNoModel)
 		}
@@ -119,13 +119,17 @@ func (s *server) serveOllama(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !opts.Stream || a.resp.StatusCode != http.StatusOK {
-		h.Set("Content-Type", "application/json")
-		w.WriteHeader(a.resp.StatusCode)
+		// After a ping the reply has begun, as 200: the body follows the spaces sent so far.
+		if !out.started {
+			h.Set("Content-Type", "application/json")
+			w.WriteHeader(a.resp.StatusCode)
+		}
 		_, _ = io.Copy(w, a.resp.Body)
 		return
 	}
 
 	chunks := make(chan []byte)
+	var cut error // read once chunks is closed
 	go func() {
 		defer close(chunks)
 		buf := make([]byte, 32<<10)
@@ -139,6 +143,9 @@ func (s *server) serveOllama(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 			if err != nil {
+				if err != io.EOF {
+					cut = err
+				}
 				return
 			}
 		}
@@ -148,6 +155,11 @@ func (s *server) serveOllama(w http.ResponseWriter, r *http.Request) {
 		select {
 		case c, ok := <-chunks:
 			if !ok {
+				// Ollama stopping in the middle of an answer must not look like the answer's end.
+				if cut != nil && ctx.Err() == nil {
+					log.Printf("ollama: reply cut short: %v", cut)
+					out.fail(errStopped)
+				}
 				return
 			}
 			out.write(c)
@@ -178,10 +190,12 @@ func withReasoning(body []byte, effort string) []byte {
 }
 
 // eventStream writes server-sent events, with comment lines (which readers
-// skip) while the model is silent.
+// skip) while the model is silent. A plain reply is one JSON document instead,
+// and what it gets while the model is silent is a space before the document.
 type eventStream struct {
 	w       http.ResponseWriter
 	rc      *http.ResponseController
+	plain   bool
 	started bool
 	tail    []byte
 }
@@ -191,7 +205,11 @@ func (e *eventStream) start() {
 		return
 	}
 	e.started = true
-	e.w.Header().Set("Content-Type", "text/event-stream")
+	if e.plain {
+		e.w.Header().Set("Content-Type", "application/json")
+	} else {
+		e.w.Header().Set("Content-Type", "text/event-stream")
+	}
 	e.w.Header().Set("X-Accel-Buffering", "no")
 	e.w.WriteHeader(http.StatusOK)
 	_ = e.rc.Flush()
@@ -207,11 +225,22 @@ func (e *eventStream) write(b []byte) {
 
 // ping never splits an event.
 func (e *eventStream) ping() {
+	if e.plain {
+		e.write([]byte(" "))
+		return
+	}
 	if len(e.tail) == 0 || string(e.tail) == "\n\n" {
 		e.write([]byte(": waiting for the model\n\n"))
 	}
 }
 
 func (e *eventStream) fail(msg []byte) {
+	if e.plain {
+		e.write(msg)
+		return
+	}
+	if len(e.tail) > 0 && string(e.tail) != "\n\n" {
+		e.write([]byte("\n\n")) // the event that was cut
+	}
 	e.write([]byte("data: " + string(bytes.ReplaceAll(msg, []byte("\n"), []byte(" "))) + "\n\n"))
 }

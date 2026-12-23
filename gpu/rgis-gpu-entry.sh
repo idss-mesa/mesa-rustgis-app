@@ -4,7 +4,8 @@
 #
 # Ollama's own output goes to a file: the container log carries the metrics beacon's lines.
 log=/tmp/ollama.log
-: 2>/dev/null >"$log" || log=/dev/null
+# In a subshell: a redirection that fails on ":" itself ends the shell.
+( : >"$log" ) 2>/dev/null || log=/dev/null
 (
   while :; do
     /usr/local/bin/ollama serve >"$log" 2>&1

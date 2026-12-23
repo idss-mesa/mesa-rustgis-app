@@ -107,6 +107,46 @@ func TestOllamaErrors(t *testing.T) {
 	}
 }
 
+func TestOllamaReplyCutShort(t *testing.T) {
+	e := ollamaEnv(t, func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, "data: {\"a\":")
+		_ = http.NewResponseController(w).Flush()
+		panic(http.ErrAbortHandler) // the connection drops inside an event
+	})
+	got := e.do("POST", chat, []byte(`{"stream":true}`), jsonType...).Body.String()
+	if got != "data: {\"a\":\n\ndata: {\"error\":{\"message\":\"The AI model stopped answering.\"}}\n\n" {
+		t.Errorf("cut stream: %q", got)
+	}
+}
+
+func TestOllamaPlainReplyStaysAliveWhileTheModelIsSilent(t *testing.T) {
+	slow := func(status int, body string) http.HandlerFunc {
+		return func(w http.ResponseWriter, r *http.Request) {
+			time.Sleep(90 * time.Millisecond)
+			w.WriteHeader(status)
+			_, _ = io.WriteString(w, body)
+		}
+	}
+	for _, c := range [][2]string{{"200", `{"choices":[]}`}, {"400", `{"error":{"message":"too long"}}`}} {
+		status := 200
+		if c[0] == "400" {
+			status = 400
+		}
+		w := ollamaEnv(t, slow(status, c[1])).do("POST", chat, []byte(`{"stream":false}`), jsonType...)
+		wantStatus(t, w, 200) // sent with the first space
+		got := w.Body.String()
+		if !strings.HasPrefix(got, " ") || strings.TrimLeft(got, " ") != c[1] {
+			t.Errorf("plain reply: %q", got)
+		}
+		if ct := w.Header().Get("Content-Type"); ct != "application/json" {
+			t.Errorf("Content-Type %q", ct)
+		}
+	}
+	// A quick answer keeps Ollama's own status.
+	w := ollamaEnv(t, func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(400) }).do("POST", chat, []byte(`{}`), jsonType...)
+	wantStatus(t, w, 400)
+}
+
 func TestOllamaReasoning(t *testing.T) {
 	for _, c := range [][3]string{
 		{`{"model":"m","n":1.50}`, "none", `{"model":"m","n":1.50,"reasoning_effort":"none"}`},
