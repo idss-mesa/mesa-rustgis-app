@@ -14,7 +14,6 @@ import (
 	"os"
 	"path"
 	"regexp"
-	"sort"
 	"strconv"
 	"strings"
 	"syscall"
@@ -476,30 +475,7 @@ func (s *server) apiList(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, fsError(err))
 		return
 	}
-	entries := make([]entry, 0, len(names))
-	for _, name := range names {
-		// A name that is not a valid segment could not be addressed anyway.
-		if !validName(name) {
-			continue
-		}
-		fi, err := dir.Lstat(path.Join(rel, name))
-		if err != nil {
-			continue
-		}
-		if en, ok := newEntry(name, fi); ok {
-			entries = append(entries, en)
-		}
-	}
-	sort.Slice(entries, func(i, j int) bool {
-		a, b := entries[i], entries[j]
-		if a.Type != b.Type {
-			return a.Type == "dir"
-		}
-		if la, lb := strings.ToLower(a.Name), strings.ToLower(b.Name); la != lb {
-			return la < lb
-		}
-		return a.Name < b.Name
-	})
+	entries := s.entries(dir, rel, names)
 	next := ""
 	skip = min(skip, len(entries))
 	end := len(entries)

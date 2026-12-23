@@ -7,8 +7,9 @@
 set -uo pipefail
 
 img="${1:?usage: test-gpu.sh IMAGE}"
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 c="rgis-gputest-$$"
-trap 'docker rm -f "$c" >/dev/null 2>&1' EXIT
+trap 'docker rm -f "$c" >/dev/null 2>&1; docker volume rm "$c" >/dev/null 2>&1' EXIT
 fails=0
 check() { # NAME EXPECTED ACTUAL
   if [ "$2" = "$3" ]; then echo "PASS  $1"; else echo "FAIL  $1: expected '$2', got '$3'"; fails=$((fails + 1)); fi
@@ -16,7 +17,10 @@ check() { # NAME EXPECTED ACTUAL
 
 # No network: nothing may be
 # downloaded at launch.
-docker run -d --name "$c" --user 1000 --network none --gpus "device=${GPU:-0}" -e IPLANT_USER=rgistest \
+docker volume create "$c" >/dev/null
+docker run --rm -i --user 0 -v "$c:/data-store" --entrypoint sh "$img" -s /data-store \
+  < "$here/fixtures/make-data-store.sh" >/dev/null || { echo "FAIL could not build the fixture"; exit 1; }
+docker run -d --name "$c" --user 1000 --network none -v "$c:/data-store" --gpus "device=${GPU:-0}" -e IPLANT_USER=rgistest \
   "$img" >/dev/null || exit 1
 model=$(docker exec "$c" printenv RGIS_OLLAMA_MODEL)
 # curl is not in the image; its network namespace is reached from a second container.
@@ -44,6 +48,13 @@ check "the model calls a tool" 'set_basemap midnight' \
 check "the model does not reason first" null "$(jq -r '.choices[0].message.reasoning' <<<"$reply" 2>/dev/null)"
 check "replies stream" "1 1" \
   "$(ask true | web -N -H 'Content-Type: application/json' -d @- http://localhost:8080/ollama/v1/chat/completions | awk '/^data: \[DONE\]/{d++} /set_basemap/{t++} END{print d+0, t+0}')"
+# As RustGIS asks: a run_command tool among the tools marks its assistant.
+files=$(jq -nc --arg m "$model" --argjson t "${tool//set_basemap/run_command}" \
+  '{model:$m,stream:true,tools:$t,messages:[{role:"system",content:"You are the assistant in a GIS."},{role:"user",content:"What files are in my home folder?"}]}' |
+  web -N -H 'Content-Type: application/json' -d @- http://localhost:8080/ollama/v1/chat/completions |
+  sed -n 's/^data: {/{/p' | jq -rj '.choices[]?.delta.content // empty')
+check "the model reads the Data Store" "1 1" \
+  "$(grep -c '› Listed /iplant/home/rgistest' <<<"$files") $(grep -v '›' <<<"$files" | grep -c 'points.geojson')"
 check "another analysis is refused" 403 \
   "$(ask false | web -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -H 'Origin: https://x.cyverse.run' -d @- http://localhost:8080/ollama/v1/chat/completions)"
 check "Ollama's own API is not reachable" 404 "$(web -o /dev/null -w '%{http_code}' http://localhost:8080/ollama/api/tags)"

@@ -67,64 +67,28 @@ func (s *server) serveOllama(w http.ResponseWriter, r *http.Request) {
 	// The browser going away ends the request, and with it the model's work.
 	ctx, cancel := context.WithCancel(r.Context())
 	defer cancel()
-	// No browser header goes along: Ollama would refuse the page's Origin.
-	req, err := http.NewRequestWithContext(ctx, want, s.cfg.ollamaURL+r.URL.Path[len("/ollama"):], bytes.NewReader(body))
-	if err != nil {
-		writeError(w, r, errNoModel)
-		return
-	}
-	req.Header.Set("Content-Type", "application/json")
-	type answer struct {
-		resp *http.Response
-		err  error
-	}
-	answered := make(chan answer, 1)
-	go func() {
-		resp, err := http.DefaultTransport.RoundTrip(req)
-		answered <- answer{resp, err}
-	}()
-
 	var opts struct {
 		Stream bool `json:"stream"`
 	}
 	_ = json.Unmarshal(body, &opts)
 	out := &eventStream{w: w, rc: http.NewResponseController(w), plain: !opts.Stream}
-	tick := time.NewTicker(s.cfg.ollamaPing)
-	defer tick.Stop()
-	var a answer
-	for a.resp == nil && a.err == nil {
-		select {
-		case a = <-answered:
-		case <-tick.C:
-			// Reading a long conversation can take the model longer than the proxies in front of
-			// this server wait for a first byte.
-			out.ping()
+	if opts.Stream {
+		if req, messages, ok := s.withTools(body); ok {
+			s.chatWithTools(ctx, r, out, req, messages)
+			return
 		}
 	}
-	if a.err != nil {
+	resp, err := s.askOllama(ctx, want, r.URL.Path[len("/ollama"):], body, out)
+	if err != nil {
 		if ctx.Err() == nil {
-			log.Printf("ollama: %v", a.err)
+			log.Printf("ollama: %v", err)
 		}
-		if out.started {
-			out.fail(errStopped)
-		} else {
-			writeError(w, r, errNoModel)
-		}
+		out.refuse(r, errNoModel)
 		return
 	}
-	defer a.resp.Body.Close()
-	if out.started && a.resp.StatusCode != http.StatusOK {
-		msg, _ := io.ReadAll(io.LimitReader(a.resp.Body, 64<<10))
-		out.fail(bytes.TrimSpace(msg))
-		return
-	}
-	if !opts.Stream || a.resp.StatusCode != http.StatusOK {
-		// After a ping the reply has begun, as 200: the body follows the spaces sent so far.
-		if !out.started {
-			h.Set("Content-Type", "application/json")
-			w.WriteHeader(a.resp.StatusCode)
-		}
-		_, _ = io.Copy(w, a.resp.Body)
+	defer resp.Body.Close()
+	if !opts.Stream || resp.StatusCode != http.StatusOK {
+		out.pass(resp)
 		return
 	}
 
@@ -134,7 +98,7 @@ func (s *server) serveOllama(w http.ResponseWriter, r *http.Request) {
 		defer close(chunks)
 		buf := make([]byte, 32<<10)
 		for {
-			n, err := a.resp.Body.Read(buf)
+			n, err := resp.Body.Read(buf)
 			if n > 0 {
 				select {
 				case chunks <- bytes.Clone(buf[:n]):
@@ -151,6 +115,8 @@ func (s *server) serveOllama(w http.ResponseWriter, r *http.Request) {
 		}
 	}()
 	out.start()
+	tick := time.NewTicker(s.cfg.ollamaPing)
+	defer tick.Stop()
 	for {
 		select {
 		case c, ok := <-chunks:
@@ -164,6 +130,37 @@ func (s *server) serveOllama(w http.ResponseWriter, r *http.Request) {
 			}
 			out.write(c)
 			tick.Reset(s.cfg.ollamaPing)
+		case <-tick.C:
+			out.ping()
+		}
+	}
+}
+
+// askOllama sends one request and waits for the reply to begin. Meanwhile out
+// is kept alive: reading a long conversation can take the model longer than
+// the proxies in front of this server wait for a first byte.
+func (s *server) askOllama(ctx context.Context, method, path string, body []byte, out *eventStream) (*http.Response, error) {
+	// No browser header goes along: Ollama would refuse the page's Origin.
+	req, err := http.NewRequestWithContext(ctx, method, s.cfg.ollamaURL+path, bytes.NewReader(body))
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	type answer struct {
+		resp *http.Response
+		err  error
+	}
+	answered := make(chan answer, 1)
+	go func() {
+		resp, err := http.DefaultTransport.RoundTrip(req)
+		answered <- answer{resp, err}
+	}()
+	tick := time.NewTicker(s.cfg.ollamaPing)
+	defer tick.Stop()
+	for {
+		select {
+		case a := <-answered:
+			return a.resp, a.err
 		case <-tick.C:
 			out.ping()
 		}
@@ -243,4 +240,36 @@ func (e *eventStream) fail(msg []byte) {
 		e.write([]byte("\n\n")) // the event that was cut
 	}
 	e.write([]byte("data: " + string(bytes.ReplaceAll(msg, []byte("\n"), []byte(" "))) + "\n\n"))
+}
+
+// say puts text of this server's own into the reply.
+func (e *eventStream) say(text string) {
+	b, _ := json.Marshal(map[string]any{"choices": []any{map[string]any{"index": 0, "delta": map[string]string{"content": text}}}})
+	e.write([]byte("data: " + string(b) + "\n\n"))
+}
+
+// refuse answers with an error, in the form the reply has taken so far.
+func (e *eventStream) refuse(r *http.Request, err *apiError) {
+	if e.started {
+		e.fail(errStopped)
+	} else {
+		writeError(e.w, r, err)
+	}
+}
+
+// pass hands on a reply that is not an event stream. After a ping the reply
+// has begun, as 200: a plain body follows the spaces sent so far, and an error
+// becomes an event.
+func (e *eventStream) pass(resp *http.Response) {
+	defer resp.Body.Close()
+	if e.started && !e.plain {
+		msg, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
+		e.fail(bytes.TrimSpace(msg))
+		return
+	}
+	if !e.started {
+		e.w.Header().Set("Content-Type", "application/json")
+		e.w.WriteHeader(resp.StatusCode)
+	}
+	_, _ = io.Copy(e.w, resp.Body)
 }

@@ -39,7 +39,7 @@ type config struct {
 	maxChunk, maxUpload, maxProject              int64
 	version, upstream, mode                      string
 	ollamaURL, ollamaReasoning                   string
-	ollamaPing                                   time.Duration
+	ollamaPing, toolTimeout                      time.Duration
 }
 
 var userRE = regexp.MustCompile(`^[A-Za-z0-9._@-]{1,64}$`)
@@ -101,7 +101,7 @@ func loadConfig(lookup func(string) (string, bool)) (*config, error) {
 		c.ollamaURL = strings.TrimRight(v, "/")
 	}
 
-	var ping int64
+	var ping, toolTimeout int64
 	for _, n := range []struct {
 		key      string
 		def, min int64
@@ -110,6 +110,7 @@ func loadConfig(lookup func(string) (string, bool)) (*config, error) {
 		{"RGIS_MAX_CHUNK", 8 << 20, minChunk, &c.maxChunk},
 		{"RGIS_MAX_UPLOAD", 0, 0, &c.maxUpload},
 		{"RGIS_OLLAMA_PING_MS", 10000, 1, &ping},
+		{"RGIS_TOOL_TIMEOUT_MS", 20000, 1, &toolTimeout},
 		{"RGIS_MAX_PROJECT", 256 << 20, 0, &c.maxProject},
 	} {
 		*n.dst = n.def
@@ -122,6 +123,7 @@ func loadConfig(lookup func(string) (string, bool)) (*config, error) {
 		}
 	}
 	c.ollamaPing = time.Duration(ping) * time.Millisecond
+	c.toolTimeout = time.Duration(toolTimeout) * time.Millisecond
 	return c, nil
 }
 
@@ -134,6 +136,7 @@ type server struct {
 	cfg       *config
 	roots     []root
 	projectMu sync.Mutex
+	tools     []hostTool
 	locks     keyedMutex
 }
 
@@ -150,6 +153,9 @@ func newServer(c *config) *server {
 		root{"output", "Analysis Outputs", "/output", ds("/output"), true},
 		root{"scratch", "Session Scratch", "/scratch", c.scratch, true},
 	)
+	if c.ollamaURL != "" {
+		s.tools = s.fileTools()
+	}
 	return s
 }
 

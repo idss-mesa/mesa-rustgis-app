@@ -271,6 +271,11 @@ website cannot use the model. No browser header is passed on. People the analysi
 can use the model, as they can the files (3.2). Text in a layer can try to steer the model; what the
 assistant may do without asking is RustGIS's own **Access** setting.
 
+The model can also read the Data Store, without asking: `datastore_list`, `datastore_find` and
+`datastore_info` go through the path rules of 3.3, cannot write, and show the user what they read.
+A file's text can try to steer the model as a layer's can. What it reads stays in the analysis
+unless the user allows a RustGIS command that sends something out.
+
 ## 4. What is not defended
 
 - **Direct access to the port.** `rgis-host` trusts that vice-proxy is the only way in. Run
