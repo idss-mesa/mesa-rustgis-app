@@ -2,18 +2,19 @@
 
 #### Description and Quick Start
 
-[RustGIS](https://github.com/opengeos/RustGIS) is a GIS for viewing, editing and analysing maps. This app runs the **RustGIS 0.10.0 desktop program** in an Ubuntu desktop in your browser, and draws on an NVIDIA GPU. **MESA RustGIS** (the CPU version) is different: it runs RustGIS as a web page and draws with your own computer.
+[RustGIS](https://github.com/opengeos/RustGIS) is a GIS for viewing, editing and analysing maps. This app is **MESA RustGIS** with a built-in **AI Assistant**: tell it what to do in plain language, and it works on your map. The AI model runs on an NVIDIA GPU inside your analysis. You need no account or key.
 
-1. Launch the app with **Mount data store in analysis** left on (the default), and open the analysis when it is ready. RustGIS opens with the desktop. To start it again, use the desktop icon or **Applications › Science › RustGIS**.
-2. In RustGIS, choose **Open** or **Add Data**. The sidebar of the file window has **My Data Store** (`/data-store/iplant/home/<your username>`) and **Community Data** (`/data-store/iplant/home/shared`).
-3. Save projects and exports under **My Data Store** to keep them. Files left elsewhere on the desktop are gone when the analysis ends.
+1. Launch the app with **Mount data store in analysis** left on (the default), and open the analysis when it is ready.
+2. Choose **Open** or **Add Data**, or the **Data Store** tab at the right edge, to open files from your Data Store or **Community Data**.
+3. Press **Ctrl+K**, type **assistant** and press Enter to open the AI Assistant. Try "Hide the Rivers layer" or "Colour the countries by continent".
 
 Good to know:
 
-- Choose the CPU version unless you need this one. GPUs are a limited, shared resource: a launch can wait in the queue until a GPU is free. End the analysis when you are done.
-- RustGIS uses one GPU. Choosing more than one does not make it faster.
-- The status bar shows **GPU** when RustGIS's GPU map renderer is on. Click it to switch to CPU drawing if a map looks wrong; the renderer is a beta feature of RustGIS.
-- The desktop also has the tools of **MESA KASM Ubuntu Desktop (GPU)**, including AI coding agents and Data Store tools. Run `mesa-gpu-check` in a terminal to check the GPU.
+- The model needs a minute or two after launch. The map works meanwhile, and a question asked early is answered when the model is ready.
+- Check the assistant's work. It is a small model and can make mistakes. It asks before reading or writing files or using the internet, and **Undo** takes back changes to the map.
+- Your questions and data stay in the analysis unless you choose another provider in the assistant's settings.
+- Maps are drawn by your own computer, as in the CPU version. Choose the CPU version if you don't need the assistant: GPUs are a limited, shared resource, and a launch can wait until one is free. End the analysis when you are done.
+- The assistant uses one GPU. Choosing more does not make it faster.
 - Anyone you share the analysis with can read and write the same Data Store folders as you. Share it only with people you would give that access.
 
 #### Test Data
@@ -30,13 +31,14 @@ None.
 
 #### Output File(s)
 
-Files saved under **My Data Store** are in your Data Store immediately.
+Files saved to your Data Store folders are there immediately.
 
 ### License
 
-The app is Apache-2.0: image `harbor.cyverse.org/vice/mesa-rustgis` (tags ending in `-gpu`), source <https://github.com/idss-mesa/mesa-rustgis-app>. RustGIS is Apache-2.0, copyright its authors; its third-party licences are in `/opt/rustgis/THIRD-PARTY-LICENSES.txt`.
+The app is Apache-2.0: image `harbor.cyverse.org/vice/mesa-rustgis` (tags ending in `-gpu`), source <https://github.com/idss-mesa/mesa-rustgis-app>. RustGIS and the AI model, Gemma 4 12B, are Apache-2.0; Ollama is MIT.
 
 ### Reference(s)
 
 - RustGIS: <https://github.com/opengeos/RustGIS>
+- Ollama: <https://ollama.com>
 - CyVerse VICE: <https://learning.cyverse.org/vice/>

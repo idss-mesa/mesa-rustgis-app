@@ -262,6 +262,15 @@ code and a short message, which must not include on-disk paths.
 - CI lints the Dockerfile and scans the published images, `:latest` and the version tag DE tools
   pin (`security.yml`).
 
+### 3.10 The AI model in the GPU image
+
+Ollama has no login and can download and delete models, so it listens on loopback only and
+`rgis-host` passes on just `GET /ollama/v1/models` and `POST /ollama/v1/chat/completions`. Both go
+through the guard of 3.1, and the chat call takes only `application/json`, so another analysis or
+website cannot use the model. No browser header is passed on. People the analysis is shared with
+can use the model, as they can the files (3.2). Text in a layer can try to steer the model; what the
+assistant may do without asking is RustGIS's own **Access** setting.
+
 ## 4. What is not defended
 
 - **Direct access to the port.** `rgis-host` trusts that vice-proxy is the only way in. Run
