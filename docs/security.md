@@ -282,11 +282,13 @@ reloaded.
 
 The `mesa_*` tools run mesa-mcp as a child process with an empty environment and no login, so it
 sees public data only; three of its tools are called, all read-only. Folder metadata leaves out
-CyVerse's `ipc` entries, which name project members. `mesa_vocabulary` sends its search word to
-the public EBI Ontology Lookup Service without asking: one to five plain words, 60
-characters at most, at most three times per message, each shown in the reply.
-A misled model could put a scrap of private text there, where EBI would see it but an attacker
-would not.
+CyVerse's `ipc` entries, which name project members. `mesa_vocabulary` sends its search words to
+the public EBI Ontology Lookup Service without asking, and shows them in the reply. `rgis-host`
+sends only words the user typed in the conversation (`typedWords`), so a misled model cannot send
+a file's content there; what it can still choose is which of the user's words to send. Text RustGIS
+adds to the user's messages (the map, mentioned layers, a summary) does not count as typed, and a
+subagent, whose messages the model writes, is not offered the tool. A new RustGIS version that
+changes those tags needs `typedWords` checked again.
 
 ## 4. What is not defended
 

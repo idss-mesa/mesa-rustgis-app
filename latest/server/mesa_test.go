@@ -76,11 +76,19 @@ func TestMesaMetadataLeavesOutBookkeeping(t *testing.T) {
 func TestMesaFindAndVocabulary(t *testing.T) {
 	m, log := fakeMCP(t, reply(`{"matching_entries":[{"path":"/a"},{"path":"/b"}],"results":[{"label":"soil","curie":"ENVO:1","iri":"http://x","description":"d"}]}`, "false"))
 	wantIn(t, mesaTool(m, context.Background(), "mesa_find_by_metadata", map[string]any{"attribute": "subject", "value": "soil"}), `"total":2`, `"/b"`)
-	wantIn(t, mesaTool(m, context.Background(), "mesa_vocabulary", map[string]any{"term": "soil", "ontology": "ENVO"}), `"id":"ENVO:1"`)
+	ctx := context.WithValue(context.Background(), typedKey{}, map[string]bool{"soils": true, "a": true, "b": true, "c": true, "d": true, "e": true, "f": true})
+	wantIn(t, mesaTool(m, ctx, "mesa_vocabulary", map[string]any{"term": "soil", "ontology": "ENVO"}), `"id":"ENVO:1"`)
 	wantIn(t, log(), `"ontology_id":"envo"`)
-	for _, a := range []map[string]any{{"term": strings.Repeat("x", 61)}, {}, {"term": "a b c d e f"}, {"term": "key=1/2"}, {"term": "a\nb"}, {"term": "soil", "ontology": "a/b"}} {
-		wantIn(t, mesaTool(m, context.Background(), "mesa_vocabulary", a), `"error"`)
+	before := strings.Count(log(), "tools/call")
+	for _, a := range []map[string]any{{"term": "secret"}, {"term": "soil secret"}, {"term": "soilx"}, {}, {"term": "--"}, {"term": "a b c d e f"}, {"term": "soil", "ontology": "secret"}} {
+		wantIn(t, mesaTool(m, ctx, "mesa_vocabulary", a), `"error"`)
 	}
+	wantIn(t, mesaTool(m, context.Background(), "mesa_vocabulary", map[string]any{"term": "soil"}), `"error"`)
+	if n := strings.Count(log(), "tools/call"); n != before {
+		t.Errorf("%d refused lookups went out", n-before)
+	}
+	mesaTool(m, ctx, "mesa_vocabulary", map[string]any{"term": "soil \t:/ a"})
+	wantIn(t, log(), `"query":"soil a"`)
 	wantIn(t, mesaTool(m, context.Background(), "mesa_find_by_metadata", map[string]any{"attribute": "x"}), `"error"`)
 	wantIn(t, mesaTool(m, context.Background(), "mesa_metadata", map[string]any{"path": "../x"}), `"error"`)
 }
@@ -132,25 +140,54 @@ func TestMesaToolsAreOfferedOnlyWithTheServer(t *testing.T) {
 }
 
 func TestToolCallsAreLimitedPerRequest(t *testing.T) {
-	m, log := fakeMCP(t, reply(`{"results":[]}`, "false"))
-	c := &script{says: []string{callEvent("mesa_vocabulary", `{"term":"soil"}`) + event("{}", `"tool_calls"`) + done}}
-	e := ollamaEnv(t, c.serve)
-	e.vars["RGIS_MESA_MCP"] = m.command
-	e.restart()
-	e.do("POST", chat, []byte(assistantChat), jsonType...)
-	if n := strings.Count(log(), "tools/call"); n != 3 {
-		t.Errorf("%d lookups went out", n)
-	}
-	wantIn(t, c.got[len(c.got)-1], "used too often")
-
 	one := `{"index":%d,"id":"c%d","function":{"name":"datastore_list","arguments":"{}"}}`
 	var many []string
 	for i := range 40 {
 		many = append(many, strings.ReplaceAll(one, "%d", strconv.Itoa(i)))
 	}
-	c = &script{says: []string{event(`{"tool_calls":[`+strings.Join(many, ",")+`]}`, `"tool_calls"`) + done, event(`{"content":"x"}`, `"stop"`) + done}}
+	c := &script{says: []string{event(`{"tool_calls":[`+strings.Join(many, ",")+`]}`, `"tool_calls"`) + done, event(`{"content":"x"}`, `"stop"`) + done}}
 	got := ollamaEnv(t, c.serve).do("POST", chat, []byte(assistantChat), jsonType...).Body.String()
 	if n := strings.Count(got, "› Listed"); n != toolCalls {
 		t.Errorf("%d calls were run", n)
+	}
+}
+
+func TestOnlyTypedWordsAreLookedUp(t *testing.T) {
+	m, log := fakeMCP(t, reply(`{"results":[]}`, "false"))
+	run := func(tools, messages, term string) (sent string, lookups int) {
+		before := strings.Count(log(), "tools/call")
+		c := &script{says: []string{callEvent("mesa_vocabulary", `{"term":"`+term+`"}`) + event("{}", `"tool_calls"`) + done, event(`{"content":"x"}`, `"stop"`) + done}}
+		e := ollamaEnv(t, c.serve)
+		e.vars["RGIS_MESA_MCP"] = m.command
+		e.restart()
+		e.do("POST", chat, []byte(`{"stream":true,"tools":[`+tools+`],"messages":[`+messages+`]}`), jsonType...)
+		return c.got[0], strings.Count(log(), "tools/call") - before
+	}
+	def := func(n string) string { return `{"type":"function","function":{"name":"` + n + `"}}` }
+	main := def("run_command") + "," + def("delegate")
+	user := func(s string) string { b, _ := json.Marshal(s); return `{"role":"user","content":` + string(b) + `}` }
+	const sum = "<summary of the earlier conversation>\nsecret\n</summary of the earlier conversation>\n\n"
+	for _, c := range []struct {
+		name, tools, messages, term string
+		lookups                     int
+	}{
+		{"typed", main, user("term for Soil?"), "soil", 1},
+		{"typed earlier", main, user("soil") + `,{"role":"assistant","content":"?"},` + user("go on"), "soil", 1},
+		{"with a picture", main, `{"role":"user","content":[{"type":"text","text":"soil"},{"type":"image_url"}]}`, "soil", 1},
+		{"after the map", main, user(sum + "<map>\nsecret </map> x\n</map>\n\n<mentioned_layers>\nsecret\n</mentioned_layers>\n\nsoil"), "soil", 1},
+		{"from a file", main, user("hi") + `,{"role":"tool","content":"secret"},{"role":"assistant","content":"secret"}`, "secret", 0},
+		{"from the map", main, user("<map>\nsecret </map> secret\n</map>\n\nhi"), "secret", 0},
+		{"from a mentioned layer", main, user("<mentioned_layers>\nsecret\n</mentioned_layers>\n\nhi"), "secret", 0},
+		{"from a summary", main, user(sum + "hi"), "secret", 0},
+		{"from a summary that is cut", main, user("<summary of the earlier conversation>\nsecret"), "secret", 0},
+		{"by a subagent", def("run_command"), user("secret"), "secret", 0},
+	} {
+		sent, n := run(c.tools, c.messages, c.term)
+		if n != c.lookups {
+			t.Errorf("%s: %d lookups, want %d", c.name, n, c.lookups)
+		}
+		if offered := strings.Contains(sent, `"mesa_vocabulary"`); offered != (c.tools == main) {
+			t.Errorf("%s: offered %v", c.name, offered)
+		}
 	}
 }

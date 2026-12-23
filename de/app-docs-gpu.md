@@ -12,7 +12,7 @@ Good to know:
 
 - The model needs a minute or two after launch. The map works meanwhile, and a question asked early is answered when the model is ready.
 - Check the assistant's work. It is a small model and can make mistakes. It asks before reading or writing files or using the internet, and **Undo** takes back changes to the map.
-- Your questions and data stay in the analysis unless you choose another provider in the assistant's settings. One exception: when the assistant looks up a scientific term, that word goes to the public EBI Ontology Lookup Service. The reply shows each lookup.
+- Your questions and data stay in the analysis unless you choose another provider in the assistant's settings. One exception: when the assistant looks up a scientific term, it sends words from your own message to the public EBI Ontology Lookup Service. The reply shows each lookup.
 - The assistant can read metadata of public data with MESA's tools. It cannot see the metadata of private data.
 - Maps are drawn by your own computer, as in the CPU version. Choose the CPU version if you don't need the assistant: GPUs are a limited, shared resource, and a launch can wait until one is free. End the analysis when you are done.
 - The assistant uses one GPU. Choosing more does not make it faster.

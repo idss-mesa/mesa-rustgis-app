@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"os/exec"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 )
@@ -179,14 +180,75 @@ func cut(s string, n int) string {
 	return s
 }
 
-// termRE and the limit of three lookups per request (most) keep
-// mesa_vocabulary, which sends its word to the internet without asking, from
-// carrying a file's content out.
-var termRE = regexp.MustCompile(`^[\pL0-9]+([ -][\pL0-9]+){0,4}$`)
+// typedKey holds, in a tool's context, the words the user typed (typedWords).
+type typedKey struct{}
+
+var wordRE = regexp.MustCompile(`[\pL\pN]+`)
+
+// typedWords collects the words the user typed in this conversation, and
+// reports false when there is no telling. RustGIS puts more into a user's
+// message: the map's description, mentioned layers and, once a conversation
+// is long, a summary, all of which can hold what a file says. They come before
+// the user's text, each closed by a tag. In a subagent's conversation the task
+// is the model's text; only the main assistant is offered RustGIS's delegate.
+func typedWords(tools, messages []json.RawMessage) (map[string]bool, bool) {
+	main := false
+	for _, t := range tools {
+		main = main || toolName(t) == "delegate"
+	}
+	if !main {
+		return nil, false
+	}
+	words := map[string]bool{}
+	for _, raw := range messages {
+		var m struct {
+			Role    string
+			Content json.RawMessage
+		}
+		if json.Unmarshal(raw, &m) != nil || m.Role != "user" {
+			continue
+		}
+		var text string
+		if json.Unmarshal(m.Content, &text) != nil {
+			var parts []struct{ Text string }
+			_ = json.Unmarshal(m.Content, &parts)
+			for _, p := range parts {
+				text += p.Text + "\n"
+			}
+		}
+		for _, tag := range []string{"summary of the earlier conversation>", "map>", "mentioned_layers>"} {
+			if i := strings.LastIndex(text, "</"+tag); i >= 0 {
+				text = text[i+2+len(tag):]
+			} else if strings.Contains(text, "<"+tag) {
+				text = ""
+			}
+		}
+		for _, w := range wordRE.FindAllString(strings.ToLower(text), -1) {
+			words[w] = true
+		}
+	}
+	return words, true
+}
+
+// typed reports whether the user typed every word of term, give or take a
+// plural s. mesa_vocabulary sends its term to the internet without asking, so
+// this is what keeps a misled model from sending a file's content there.
+func typed(ctx context.Context, term string) bool {
+	words, _ := ctx.Value(typedKey{}).(map[string]bool)
+	found := wordRE.FindAllString(strings.ToLower(term), -1)
+	for _, w := range found {
+		if !words[w] && !words[w+"s"] && !words[strings.TrimSuffix(w, "s")] {
+			return false
+		}
+	}
+	return len(found) > 0 && len(found) <= 5
+}
+
+var ontologies = []string{"agro", "bco", "chebi", "envo", "foodon", "go", "ncbitaxon", "obi", "pato", "po", "uo"}
 
 const mesaGuide = `
 
-mesa_metadata and mesa_find_by_metadata read the metadata (attribute and value pairs) of public Data Store data; they cannot see private data. mesa_vocabulary finds the standard scientific term for a word. It asks a public web service, so give it only the word to look up, never the user's data.`
+mesa_metadata and mesa_find_by_metadata read the metadata (attribute and value pairs) of public Data Store data; they cannot see private data. mesa_vocabulary finds the standard scientific term for a word. It asks a public web service, so it takes only words the user typed.`
 
 // mesaTools are the three of mesa-mcp's tools (github.com/idss-mesa/mesa-mcp)
 // that help in a GIS and only read. Its others are not reachable.
@@ -250,21 +312,23 @@ func mesaTools(m *mcpServer) []hostTool {
 		},
 	}, {
 		name:        "mesa_vocabulary",
-		most:        3,
+		typedOnly:   true,
 		description: "Look up standard scientific terms (ENVO and other ontologies) for a word: label, identifier, definition. Uses a public web service.",
-		params:      `{"type":"object","properties":{"term":{"type":"string","description":"One to five words, e.g. soil moisture"},"ontology":{"type":"string","description":"Only this ontology, e.g. envo"}},"required":["term"]}`,
+		params:      `{"type":"object","properties":{"term":{"type":"string","description":"One to five words from the user's message, e.g. soil moisture"},"ontology":{"type":"string","enum":["` + strings.Join(ontologies, `","`) + `"],"description":"Only this ontology"}},"required":["term"]}`,
 		note: func(a map[string]any) string {
 			return "Asked the EBI ontology service for “" + cut(str(a, "term"), 80) + "”"
 		},
 		run: func(ctx context.Context, _ *http.Request, a map[string]any) any {
 			term := str(a, "term")
-			if !termRE.MatchString(term) || len(term) > 60 {
-				return toolError("term must be one to five plain words")
+			if !typed(ctx, term) {
+				return toolError("term must be one to five words the user typed; ask the user which word to look up")
 			}
+			// Only the words go out, not what stands between them.
+			term = strings.Join(wordRE.FindAllString(term, -1), " ")
 			args := map[string]any{"query": term, "size": 8}
 			if o := strings.ToLower(str(a, "ontology")); o != "" {
-				if len(o) > 20 || strings.Trim(o, "abcdefghijklmnopqrstuvwxyz0123456789_") != "" {
-					return toolError("ontology must be a short name such as envo")
+				if !slices.Contains(ontologies, o) {
+					return toolError("ontology must be one of " + strings.Join(ontologies, ", "))
 				}
 				args["ontology_id"] = o
 			}
