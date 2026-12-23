@@ -273,8 +273,19 @@ assistant may do without asking is RustGIS's own **Access** setting.
 
 The model can also read the Data Store, without asking: `datastore_list`, `datastore_find` and
 `datastore_info` go through the path rules of 3.3, cannot write, and show the user what they read.
-A file's text can try to steer the model as a layer's can. What it reads stays in the analysis
-unless the user allows a RustGIS command that sends something out.
+A file's text can try to steer the model as a layer's can: a hostile file in a shared folder could
+ask it to read a private one and put its content into a web address. The barrier is RustGIS's
+**Access** level. In a browser it always starts at **Ask**, where each command that uses the
+internet shows its destination and waits for the user, and replies never load images by themselves
+(read in v0.10.0's source). A user who chooses **Full access** gives this up until the page is
+reloaded.
+
+The `mesa_*` tools run mesa-mcp as a child process with an empty environment and no login, so it
+sees public data only; three of its tools are called, all read-only. Folder metadata leaves out
+CyVerse's `ipc` entries, which name project members. `mesa_vocabulary` sends its search word to
+the public EBI Ontology Lookup Service without asking: at most 80 characters, shown in the reply.
+A misled model could put a scrap of private text there, where EBI would see it but an attacker
+would not.
 
 ## 4. What is not defended
 

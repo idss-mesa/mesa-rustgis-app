@@ -50,6 +50,9 @@ func (s *server) guide() string {
 	for _, f := range s.starts() {
 		g += "\n- " + f["label"] + ": " + f["path"]
 	}
+	if s.cfg.mesaMCP != "" {
+		g += mesaGuide
+	}
 	return g
 }
 
@@ -482,7 +485,7 @@ func (s *server) runTool(ctx context.Context, r *http.Request, t *hostTool, args
 		case <-tick.C:
 			out.ping()
 		case <-late.C:
-			return toolError("the Data Store took too long to answer")
+			return toolError("the tool took too long to answer")
 		}
 	}
 }
