@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -77,7 +78,7 @@ func TestMesaFindAndVocabulary(t *testing.T) {
 	wantIn(t, mesaTool(m, context.Background(), "mesa_find_by_metadata", map[string]any{"attribute": "subject", "value": "soil"}), `"total":2`, `"/b"`)
 	wantIn(t, mesaTool(m, context.Background(), "mesa_vocabulary", map[string]any{"term": "soil", "ontology": "ENVO"}), `"id":"ENVO:1"`)
 	wantIn(t, log(), `"ontology_id":"envo"`)
-	for _, a := range []map[string]any{{"term": strings.Repeat("x", 81)}, {}, {"term": "soil", "ontology": "a/b"}} {
+	for _, a := range []map[string]any{{"term": strings.Repeat("x", 61)}, {}, {"term": "a b c d e f"}, {"term": "key=1/2"}, {"term": "a\nb"}, {"term": "soil", "ontology": "a/b"}} {
 		wantIn(t, mesaTool(m, context.Background(), "mesa_vocabulary", a), `"error"`)
 	}
 	wantIn(t, mesaTool(m, context.Background(), "mesa_find_by_metadata", map[string]any{"attribute": "x"}), `"error"`)
@@ -127,5 +128,29 @@ func TestMesaToolsAreOfferedOnlyWithTheServer(t *testing.T) {
 		if !json.Valid([]byte(tool.params)) {
 			t.Errorf("%s: params are not JSON", tool.name)
 		}
+	}
+}
+
+func TestToolCallsAreLimitedPerRequest(t *testing.T) {
+	m, log := fakeMCP(t, reply(`{"results":[]}`, "false"))
+	c := &script{says: []string{callEvent("mesa_vocabulary", `{"term":"soil"}`) + event("{}", `"tool_calls"`) + done}}
+	e := ollamaEnv(t, c.serve)
+	e.vars["RGIS_MESA_MCP"] = m.command
+	e.restart()
+	e.do("POST", chat, []byte(assistantChat), jsonType...)
+	if n := strings.Count(log(), "tools/call"); n != 3 {
+		t.Errorf("%d lookups went out", n)
+	}
+	wantIn(t, c.got[len(c.got)-1], "used too often")
+
+	one := `{"index":%d,"id":"c%d","function":{"name":"datastore_list","arguments":"{}"}}`
+	var many []string
+	for i := range 40 {
+		many = append(many, strings.ReplaceAll(one, "%d", strconv.Itoa(i)))
+	}
+	c = &script{says: []string{event(`{"tool_calls":[`+strings.Join(many, ",")+`]}`, `"tool_calls"`) + done, event(`{"content":"x"}`, `"stop"`) + done}}
+	got := ollamaEnv(t, c.serve).do("POST", chat, []byte(assistantChat), jsonType...).Body.String()
+	if n := strings.Count(got, "› Listed"); n != toolCalls {
+		t.Errorf("%d calls were run", n)
 	}
 }

@@ -283,7 +283,8 @@ reloaded.
 The `mesa_*` tools run mesa-mcp as a child process with an empty environment and no login, so it
 sees public data only; three of its tools are called, all read-only. Folder metadata leaves out
 CyVerse's `ipc` entries, which name project members. `mesa_vocabulary` sends its search word to
-the public EBI Ontology Lookup Service without asking: at most 80 characters, shown in the reply.
+the public EBI Ontology Lookup Service without asking: one to five plain words, 60
+characters at most, at most three times per message, each shown in the reply.
 A misled model could put a scrap of private text there, where EBI would see it but an attacker
 would not.
 

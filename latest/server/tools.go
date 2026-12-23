@@ -27,12 +27,14 @@ import (
 type hostTool struct {
 	name, description string
 	params            string // JSON Schema
+	most              int    // calls allowed per request, 0 for no limit of its own
 	note              func(args map[string]any) string
 	run               func(ctx context.Context, r *http.Request, args map[string]any) any
 }
 
 const (
 	toolRounds  = 8     // model replies per request that may call host tools
+	toolCalls   = 24    // host tool calls per request
 	toolResult  = 12000 // bytes of a result the model sees; its context is 32,768 tokens
 	previewSize = 3000
 	listMax     = 100
@@ -390,6 +392,7 @@ func (s *server) chatWithTools(ctx context.Context, r *http.Request, out *eventS
 		byName[s.tools[i].name] = &s.tools[i]
 	}
 	plain := req["tools"]
+	used, total := map[string]int{}, 0
 	for round := 1; ; round++ {
 		if round > toolRounds {
 			// RustGIS's tools stay, so that the model can finish; the host's do not.
@@ -439,8 +442,12 @@ func (s *server) chatWithTools(ctx context.Context, r *http.Request, out *eventS
 			t := byName[c.Function.Name]
 			var args map[string]any
 			var result any
+			used[t.name]++
+			total++
 			if json.Unmarshal([]byte(c.Function.Arguments), &args) != nil {
 				result = toolError("the arguments are not a JSON object")
+			} else if total > toolCalls || t.most > 0 && used[t.name] > t.most {
+				result = toolError("used too often for one message; answer with what you have")
 			} else {
 				// The user sees what was read.
 				out.say("*› " + strings.NewReplacer("*", "", "\n", " ", "`", "").Replace(t.note(args)) + "*\n\n")

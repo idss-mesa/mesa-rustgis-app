@@ -12,6 +12,7 @@ import (
 	"io"
 	"net/http"
 	"os/exec"
+	"regexp"
 	"strings"
 	"sync"
 )
@@ -178,6 +179,11 @@ func cut(s string, n int) string {
 	return s
 }
 
+// termRE and the limit of three lookups per request (most) keep
+// mesa_vocabulary, which sends its word to the internet without asking, from
+// carrying a file's content out.
+var termRE = regexp.MustCompile(`^[\pL0-9]+([ -][\pL0-9]+){0,4}$`)
+
 const mesaGuide = `
 
 mesa_metadata and mesa_find_by_metadata read the metadata (attribute and value pairs) of public Data Store data; they cannot see private data. mesa_vocabulary finds the standard scientific term for a word. It asks a public web service, so give it only the word to look up, never the user's data.`
@@ -244,6 +250,7 @@ func mesaTools(m *mcpServer) []hostTool {
 		},
 	}, {
 		name:        "mesa_vocabulary",
+		most:        3,
 		description: "Look up standard scientific terms (ENVO and other ontologies) for a word: label, identifier, definition. Uses a public web service.",
 		params:      `{"type":"object","properties":{"term":{"type":"string","description":"One to five words, e.g. soil moisture"},"ontology":{"type":"string","description":"Only this ontology, e.g. envo"}},"required":["term"]}`,
 		note: func(a map[string]any) string {
@@ -251,9 +258,8 @@ func mesaTools(m *mcpServer) []hostTool {
 		},
 		run: func(ctx context.Context, _ *http.Request, a map[string]any) any {
 			term := str(a, "term")
-			// Short enough for a term, too short to carry a file's content out.
-			if term == "" || len(term) > 80 {
-				return toolError("term must be 1 to 80 characters")
+			if !termRE.MatchString(term) || len(term) > 60 {
+				return toolError("term must be one to five plain words")
 			}
 			args := map[string]any{"query": term, "size": 8}
 			if o := strings.ToLower(str(a, "ontology")); o != "" {
