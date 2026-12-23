@@ -39,7 +39,7 @@ jobs:
           failure-threshold: warning
       - name: Lint shell scripts (shellcheck)
         run: >-
-          shellcheck latest/inject.sh latest/rgis-entry.sh gpu/rustgis-desktop.sh ci/test-cpu.sh ci/test-gpu.sh ci/fixtures/make-data-store.sh
+          shellcheck latest/inject.sh latest/rgis-entry.sh gpu/rgis-gpu-entry.sh ci/test-cpu.sh ci/test-gpu.sh ci/fixtures/make-data-store.sh
           ci/fixtures/make-range-fixtures.sh scripts/upstream.sh scripts/push.sh
       - name: DE definitions are valid JSON and name this version
         run: |

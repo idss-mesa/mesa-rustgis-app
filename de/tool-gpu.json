@@ -1,17 +1,17 @@
 {
   "name": "mesa-rustgis-gpu",
-  "version": "0.10.0-4-gpu",
-  "description": "MESA RustGIS (GPU): the RustGIS desktop (opengeos/RustGIS) drawing on an NVIDIA GPU, on the MESA KASM Ubuntu desktop with the CyVerse Data Store",
+  "version": "0.10.0-5-gpu",
+  "description": "MESA RustGIS (GPU): the RustGIS web GIS with a CyVerse Data Store panel, and an AI Assistant that runs on a local model (Ollama) on an NVIDIA GPU",
   "type": "interactive",
   "interactive": true,
   "restricted": false,
   "container": {
     "image": {
       "name": "harbor.cyverse.org/vice/mesa-rustgis",
-      "tag": "0.10.0-4-gpu"
+      "tag": "0.10.0-5-gpu"
     },
     "network_mode": "bridge",
-    "working_directory": "/home/kasm-user/data-store",
+    "working_directory": "/home/rustgis/data-store",
     "uid": 1000,
     "skip_tmp_mount": true,
     "pids_limit": 1024,
@@ -19,7 +19,7 @@
     "memory_limit": 137438953472,
     "container_ports": [
       {
-        "container_port": 6901
+        "container_port": 8080
       }
     ],
     "interactive_apps": {

@@ -18,10 +18,11 @@ build:            ## the pins in VERSION and UPSTREAM_REF reach the build as bui
 		$(shell sed -n 's/^\([A-Z0-9_]*=.*\)/--build-arg \1/p' UPSTREAM_REF) \
 		-t "$(repotag)" -t "$(repo):$(version)" --load "$(context)/"
 
-build-gpu:        ## RustGIS desktop on the MESA KASM GPU desktop (about 28 GB, most of it the base)
+build-gpu: build  ## the CPU image plus Ollama and the AI Assistant's model (gpu/MODEL)
 	docker buildx build --platform "$(platform)" \
+		--build-arg CPU_IMAGE="$(repo):$(version)" \
 		--build-arg VERSION="$(version)-gpu" \
-		$(shell sed -n 's/^\([A-Z0-9_]*=.*\)/--build-arg \1/p' UPSTREAM_REF) \
+		$(shell sed -n 's/^\([A-Z0-9_]*=.*\)/--build-arg \1/p' gpu/MODEL) \
 		-t "$(repo):gpu" -t "$(repo):$(version)-gpu" --load gpu/
 
 test-server:      ## go vet + go test in a container, as root and as the image user (the host's Go is not used)
@@ -34,6 +35,7 @@ test:             ## image smoke test: run `make build` first
 	ci/test-cpu.sh "$(repotag)"
 
 test-gpu:         ## GPU image smoke test (NVIDIA GPU and container toolkit; GPU=<index>)
+	ENTRY=/opt/rustgis/bin/rgis-gpu-entry ci/test-cpu.sh "$(repo):gpu"
 	ci/test-gpu.sh "$(repo):gpu"
 
 lint:
@@ -42,7 +44,7 @@ lint:
 	docker run --rm -i -v "$(CURDIR)/.hadolint.yaml:/.hadolint.yaml:ro" "$(hadolint_image)" \
 		hadolint --config /.hadolint.yaml - < gpu/Dockerfile
 	docker run --rm -v "$(CURDIR):/mnt:ro" -w /mnt "$(shellcheck_image)" \
-		latest/inject.sh latest/rgis-entry.sh gpu/rustgis-desktop.sh ci/test-cpu.sh ci/test-gpu.sh ci/fixtures/make-data-store.sh ci/fixtures/make-range-fixtures.sh \
+		latest/inject.sh latest/rgis-entry.sh gpu/rgis-gpu-entry.sh ci/test-cpu.sh ci/test-gpu.sh ci/fixtures/make-data-store.sh ci/fixtures/make-range-fixtures.sh \
 		scripts/upstream.sh scripts/push.sh
 
 # The fixture is built inside the image as root and handed to uid 1000, so it works whatever the

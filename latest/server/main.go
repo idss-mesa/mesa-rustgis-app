@@ -38,6 +38,8 @@ type config struct {
 	allowedHosts                                 []string
 	maxChunk, maxUpload, maxProject              int64
 	version, upstream, mode                      string
+	ollamaURL, ollamaReasoning                   string
+	ollamaPing                                   time.Duration
 }
 
 var userRE = regexp.MustCompile(`^[A-Za-z0-9._@-]{1,64}$`)
@@ -89,6 +91,17 @@ func loadConfig(lookup func(string) (string, bool)) (*config, error) {
 		}
 	}
 
+	c.ollamaReasoning = get("RGIS_OLLAMA_REASONING", "")
+	// The GPU image's Ollama server. A set but unusable address is a mistake worth stopping for.
+	if v := get("RGIS_OLLAMA_URL", ""); v != "" {
+		u, err := url.Parse(v)
+		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+			return nil, fmt.Errorf("RGIS_OLLAMA_URL: %q is not an http(s) address", v)
+		}
+		c.ollamaURL = strings.TrimRight(v, "/")
+	}
+
+	var ping int64
 	for _, n := range []struct {
 		key      string
 		def, min int64
@@ -96,6 +109,7 @@ func loadConfig(lookup func(string) (string, bool)) (*config, error) {
 	}{
 		{"RGIS_MAX_CHUNK", 8 << 20, minChunk, &c.maxChunk},
 		{"RGIS_MAX_UPLOAD", 0, 0, &c.maxUpload},
+		{"RGIS_OLLAMA_PING_MS", 10000, 1, &ping},
 		{"RGIS_MAX_PROJECT", 256 << 20, 0, &c.maxProject},
 	} {
 		*n.dst = n.def
@@ -107,6 +121,7 @@ func loadConfig(lookup func(string) (string, bool)) (*config, error) {
 			*n.dst = i
 		}
 	}
+	c.ollamaPing = time.Duration(ping) * time.Millisecond
 	return c, nil
 }
 
@@ -147,6 +162,8 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.serveFS(w, r)
 	case p == "/api" || strings.HasPrefix(p, "/api/"):
 		s.serveAPI(w, r)
+	case p == "/ollama" || strings.HasPrefix(p, "/ollama/"):
+		s.serveOllama(w, r)
 	default:
 		s.serveStatic(w, r)
 	}

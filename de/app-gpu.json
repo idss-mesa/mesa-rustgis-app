@@ -1,14 +1,14 @@
 {
   "system_id": "de",
   "name": "MESA RustGIS (GPU)",
-  "description": "The RustGIS desktop, a full GIS, drawing on an NVIDIA GPU in a MESA Ubuntu desktop in your browser, with your CyVerse Data Store in its file dialogs.",
-  "version": "0.10.0-4-gpu",
+  "description": "RustGIS, a full GIS in your browser, with your CyVerse Data Store and an AI Assistant that runs privately on an NVIDIA GPU in your analysis.",
+  "version": "0.10.0-5-gpu",
   "tools": [
     {
       "id": "REPLACE_WITH_TOOL_ID",
       "name": "mesa-rustgis-gpu",
       "type": "interactive",
-      "version": "0.10.0-4-gpu",
+      "version": "0.10.0-5-gpu",
       "interactive": true
     }
   ],

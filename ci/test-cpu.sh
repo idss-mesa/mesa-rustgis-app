@@ -129,7 +129,7 @@ echo "-- process"
 check "runs as uid 1000" 1000 "$(docker exec "$rw" id -u 2>&1)"
 docker exec "$rw" /opt/rustgis/bin/rgis-host healthcheck >/dev/null 2>&1
 check "rgis-host healthcheck exits 0" 0 "$?"
-check "entrypoint" /opt/rustgis/bin/rgis-entry \
+check "entrypoint" "${ENTRY:-/opt/rustgis/bin/rgis-entry}" \
   "$(docker inspect -f '{{join .Config.Entrypoint " "}}' "$img")"
 check "pid 1 is tini -g with rgis-host" "/usr/bin/tini -g -- /opt/rustgis/bin/rgis-host " \
   "$(docker exec "$rw" cat /proc/1/cmdline 2>&1 | tr '\0' ' ')"
