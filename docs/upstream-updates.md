@@ -13,7 +13,7 @@ plan and nothing in it is implemented.
 | File | Content | Now |
 |---|---|---|
 | `UPSTREAM_REF` | `RUSTGIS_TAG`, `RUSTGIS_COMMIT`, `RUSTGIS_WEB_ZIP_SHA256`: shell-sourceable `KEY=value` lines, passed to the build as build args of the same names | `v0.6.0`, `6db08fe7203a54d568deeefcc21f6a7dcc38f26a`, `302bbf07…d152` |
-| `VERSION` | `<upstream version>-<n>`. `n` starts at 1 for each upstream version and counts this repository's releases on it | `0.10.0-3` |
+| `VERSION` | `<upstream version>-<n>`. `n` starts at 1 for each upstream version and counts this repository's releases on it | `0.10.0-4` |
 
 - The zip is `https://github.com/opengeos/RustGIS/releases/download/<tag>/RustGIS-<version>-web.zip`.
   The build downloads it and fails unless its SHA-256 equals `RUSTGIS_WEB_ZIP_SHA256`.
@@ -30,7 +30,7 @@ plan and nothing in it is implemented.
   (`.github/dependabot.yml`). Treat each as a rebuild: run `scripts/upstream.sh rebuild` on the
   pull request's branch before merging, so that the changed image gets a new version tag (the
   published one is never moved, and `security.yml` scans the tag in `VERSION`). A `golang` pull
-  request that changes the version, not only the digest, also needs the `golang:1.27.3` quoted
+  request that changes the version, not only the digest, also needs the `golang:1.27.5` quoted
   in `README.md`, `docs/architecture.md` and `docs/verification.md` updated; the `Makefile`
   reads the image from the Dockerfile.
 - The runtime reports both: `GET /api/v1/session` → `versions.host`, `versions.upstream`.

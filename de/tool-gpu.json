@@ -1,6 +1,6 @@
 {
   "name": "mesa-rustgis-gpu",
-  "version": "0.10.0-3-gpu",
+  "version": "0.10.0-4-gpu",
   "description": "MESA RustGIS (GPU): the RustGIS desktop (opengeos/RustGIS) drawing on an NVIDIA GPU, on the MESA KASM Ubuntu desktop with the CyVerse Data Store",
   "type": "interactive",
   "interactive": true,
@@ -8,7 +8,7 @@
   "container": {
     "image": {
       "name": "harbor.cyverse.org/vice/mesa-rustgis",
-      "tag": "0.10.0-3-gpu"
+      "tag": "0.10.0-4-gpu"
     },
     "network_mode": "bridge",
     "working_directory": "/home/kasm-user/data-store",

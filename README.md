@@ -27,7 +27,7 @@ The image is on Harbor, and **MESA RustGIS** has been public in the DE since 202
 | **`rgis-host`** | A small Go server (standard library only). It serves the app, serves Data Store files at `/fs/<path>` with byte-range support, and has a JSON API for listing, creating folders and resumable upload. |
 | **Overlay** | `rustgis-host.js` and `rustgis-host.css`: the Data Store panel, plain DOM over the canvas, no framework and no build step. |
 
-Base image: Ubuntu 24.04 with `tini`. The server runs as `rustgis` (uid 1000) on port 8080; working directory `/home/rustgis/data-store`. There is no nginx, no terminal, no iRODS client and no credentials in the image: the DE's iRODS CSI driver provides the Data Store mount.
+Base image: Ubuntu 26.04 with `tini`. The server runs as `rustgis` (uid 1000) on port 8080; working directory `/home/rustgis/data-store`. There is no nginx, no terminal, no iRODS client and no credentials in the image: the DE's iRODS CSI driver provides the Data Store mount.
 
 ## The GPU image
 
@@ -173,7 +173,7 @@ The definitions are in [`de/`](de/): `tool.json`, `app.json`, `app-readonly.json
 | Setting | Value |
 | --- | --- |
 | DE app | **MESA RustGIS** (public, id `41755840-fe37-11f1-b047-008cfa5ae3e1`) |
-| DE tool | `mesa-rustgis`, version = the image tag (`0.10.0-3`) |
+| DE tool | `mesa-rustgis`, version = the image tag (`0.10.0-4`) |
 | Image | `harbor.cyverse.org/vice/mesa-rustgis:<VERSION>` |
 | Type | interactive (`interactive: true`) |
 | Network mode | `bridge` |
@@ -221,7 +221,7 @@ The Dockerfile has three parts: a stage that downloads the release zip, checks i
 The host's Go is not used. To run the server tests alone (`make test-server` does this with the Dockerfile's exact golang image, as root and as uid 1000):
 
 ```bash
-docker run --rm -v "$PWD/latest/server:/src" -w /src golang:1.27.3 sh -c 'go vet ./... && go test ./...'
+docker run --rm -v "$PWD/latest/server:/src" -w /src golang:1.27.5 sh -c 'go vet ./... && go test ./...'
 ```
 
 The image smoke test is `ci/test-cpu.sh`; what it checks, and the manual browser pass, are in [`docs/verification.md`](docs/verification.md).
