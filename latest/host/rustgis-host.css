@@ -225,6 +225,22 @@
   background: var(--rgis-host-hover);
 }
 
+#rgis-host-root #rgis-host-pick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 14px 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--rgis-host-accent);
+  border-radius: 6px;
+  background: var(--rgis-host-select);
+}
+
+#rgis-host-root .rgis-host-pick-text {
+  flex: 1 1 12em;
+}
+
 #rgis-host-root #rgis-host-roots {
   display: flex;
   flex-wrap: wrap;

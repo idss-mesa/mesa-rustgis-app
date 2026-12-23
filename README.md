@@ -115,6 +115,8 @@ A location that is not mounted is shown disabled. Names beginning with `.` and s
 
 In the DE the app needs the launch option **Mount data store in analysis** left on (it is on by default). With it off there is no Data Store in the container: the panel says so, only Session Scratch works, and the DE copies the working directory, scratch included, to the analysis's output folder when it ends.
 
+**RustGIS's own Open and Add Data.** Both open this panel, with an **Open from this computer** button for local files. Escape cancels. Requests that need the file handed back to a dialog (a tool's input, Add Delimited Text, styles, pictures, plugins) still show the browser's file dialog, as does everything when no Data Store is mounted.
+
 **Open data.** Tick up to 16 files and choose **Open in new map**. The page reloads with those files as layers. This replaces the current map; RustGIS asks first if it has unsaved changes. Use the browser's own modifier (Ctrl/⌘-click) to open the new map in another tab and keep the current one. For a Shapefile, tick the `.shp`: RustGIS fetches the `.dbf`, `.shx`, `.prj` and `.cpg` beside it itself, so ticking them too changes nothing, and one of them without its `.shp` cannot be opened.
 
 **Open a project.** Tick one `.rgis` or `.rgispkg` file, alone, and choose **Open project** (or **Open in new map**, which does the same for a project). A project cannot be opened together with other files.
@@ -159,7 +161,7 @@ The definitions are in [`de/`](de/): `tool.json`, `app.json`, `app-readonly.json
 | Setting | Value |
 | --- | --- |
 | DE app | **MESA RustGIS** (not registered yet) |
-| DE tool | `mesa-rustgis`, version = the image tag (`0.10.0-1`) |
+| DE tool | `mesa-rustgis`, version = the image tag (`0.10.0-2`) |
 | Image | `harbor.cyverse.org/vice/mesa-rustgis:<VERSION>` |
 | Type | interactive (`interactive: true`) |
 | Network mode | `bridge` |

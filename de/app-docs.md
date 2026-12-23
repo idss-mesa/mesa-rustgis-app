@@ -13,7 +13,8 @@
 3. Tick up to 16 files and choose **Open in new map**. This replaces the current map. For a Shapefile tick the `.shp` file; its `.dbf`, `.shx`, `.prj` and `.cpg` files are read with it.
 4. To open a saved project, tick one `.rgis` or `.rgispkg` file on its own and choose **Open project**.
 5. **Copy URL** gives an address for one file that works in RustGIS's own *Add Data › From URL* dialog, in this analysis only.
-6. **Upload** copies files from your computer into the folder shown, and **New folder** creates one. Both are available in Home, Analysis Outputs and Session Scratch. Large uploads are sent in pieces and resume if the connection drops.
+6. RustGIS's own **Open** and **Add Data** buttons open the same panel. To use a file on your computer instead, choose **Open from this computer** there.
+7. **Upload** copies files from your computer into the folder shown, and **New folder** creates one. Both are available in Home, Analysis Outputs and Session Scratch. Large uploads are sent in pieces and resume if the connection drops.
 
 Good to know:
 

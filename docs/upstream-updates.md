@@ -13,7 +13,7 @@ plan and nothing in it is implemented.
 | File | Content | Now |
 |---|---|---|
 | `UPSTREAM_REF` | `RUSTGIS_TAG`, `RUSTGIS_COMMIT`, `RUSTGIS_WEB_ZIP_SHA256`: shell-sourceable `KEY=value` lines, passed to the build as build args of the same names | `v0.6.0`, `6db08fe7203a54d568deeefcc21f6a7dcc38f26a`, `302bbf07…d152` |
-| `VERSION` | `<upstream version>-<n>`. `n` starts at 1 for each upstream version and counts this repository's releases on it | `0.10.0-1` |
+| `VERSION` | `<upstream version>-<n>`. `n` starts at 1 for each upstream version and counts this repository's releases on it | `0.10.0-2` |
 
 - The zip is `https://github.com/opengeos/RustGIS/releases/download/<tag>/RustGIS-<version>-web.zip`.
   The build downloads it and fails unless its SHA-256 equals `RUSTGIS_WEB_ZIP_SHA256`.
@@ -57,6 +57,7 @@ relied on, with where they were read at v0.6.0 and re-checked at v0.10.0 (line n
 | A `window` capture-phase `keydown` listener that calls `preventDefault` on Ctrl/⌘ shortcuts | `web.rs:1584` | overlay key handling | browser pass B3 to B5 |
 | eframe's event targets: keys, `pointerdown`, wheel on the canvas; clipboard and pointer release on `document` | eframe 0.37.0 `crates/eframe/src/web/events.rs` (v0.10.0 uses eframe 0.38.0: source not re-read, behaviour confirmed by the browser pass) | overlay focus and event rules | check the eframe version in upstream `Cargo.lock`; browser pass B3 to B7 |
 | Element ids `rustgis_canvas`, `rustgis_loading`, `rustgis_update`, `rfd-overlay` (v0.10.0 adds `rustgis_local`, the notice for a page opened from `file:`) | `index.html`, rfd | overlay (focuses the canvas, avoids the others) | grep the new bundle |
+| File requests go through rfd (0.18.0): `<input id="rfd-input" type="file">` in `#rfd-overlay`, opened with `input.click()`; a `cancel` event on the input ends the request. `.rgis` is offered only for projects; several files with `.shp` only for `data` and `shapefile` | `apps/rustgis-web/src/web.rs:1419` (`open_async`), rfd `src/backend/wasm.rs` | overlay answers Open and Add Data with the panel | read `open_async`; browser pass B29 to B32. If it breaks, the browser's file dialog comes back |
 | `localStorage` keys start with `rustgis.` | source | overlay stays out of them | grep |
 | `sw.js` caches only the app shell | `sw.js` in the bundle | `/fs`, `/api`, `/host` must reach the network | read the new `sw.js` |
 | Event `TrunkApplicationStarted` | Trunk | bridge detection (inert until M4) | grep `index.html` |
