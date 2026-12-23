@@ -8,7 +8,9 @@ numbers in `architecture.md` section 9.
 
 ## 1. Setting
 
-- One process, `rgis-host`, runs as uid 1000 in the analysis container and listens on port 8080.
+- One server, `rgis-host`, runs as uid 1000 in the analysis container and listens on port 8080. Beside
+  it runs only the metrics beacon, a shell script that reads cgroup and `/proc` files, writes numbers
+  to the container log and listens on nothing.
   It holds no credentials. It reaches the Data Store only through the directory the DE's iRODS CSI
   driver mounts at `/data-store`, with whatever permissions that mount gives the analysis owner.
 - The browser reaches it only through vice-proxy, a sidecar that performs the CyVerse (Keycloak)
