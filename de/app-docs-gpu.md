@@ -6,7 +6,7 @@
 
 1. Launch the app with **Mount data store in analysis** left on (the default), and open the analysis when it is ready.
 2. Choose **Open** or **Add Data**, or the **Data Store** tab at the right edge, to open files from your Data Store or **Community Data**.
-3. Press **Ctrl+K**, type **assistant** and press Enter to open the AI Assistant. Try "Hide the Rivers layer" or "Colour the countries by continent".
+3. Press **Ctrl+K**, type **assistant** and press Enter to open the AI Assistant. Try "Hide the Rivers layer" or "Colour the countries by continent". It can also look in your Data Store: "Find the GeoTIFFs in my home folder and add one to the map".
 
 Good to know:
 

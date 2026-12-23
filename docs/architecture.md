@@ -51,6 +51,7 @@ One container, one server, one port.
 | `RGIS_MAX_UPLOAD` | `0` | Largest uploaded file, bytes. `0` is unlimited. |
 | `RGIS_OLLAMA_URL` | unset | GPU image: the Ollama server behind `GET /ollama/v1/models` and `POST /ollama/v1/chat/completions` (`latest/server/ollama.go`). Unset: both are 404. |
 | `RGIS_OLLAMA_REASONING` | unset | GPU image: `reasoning_effort` added to chat requests that name none. |
+| `RGIS_TOOL_TIMEOUT_MS` | `20000` | GPU image: how long one of the assistant's Data Store tools may take. |
 | `RGIS_OLLAMA_PING_MS` | `10000` | After this long without output a streamed reply gets an SSE comment, and a reply that is not streamed a space before its JSON (sent as `200`, whatever Ollama then answers), so that proxies do not cut it off. |
 | `RGIS_MAX_PROJECT` | `268435456` | Largest file the project route rewrites, bytes. |
 | `RGIS_VERSION` | `dev` | Image version (the `VERSION` file). Set by the Dockerfile. |
@@ -215,7 +216,7 @@ A query string that does not parse, or that gives a parameter more than once, is
     {"id": "scratch", "label": "Session Scratch", "path": "/scratch", "writable": true, "exists": true}
   ],
   "limits": {"maxChunk": 8388608, "maxUpload": 0, "maxProject": 268435456, "maxOpen": 16},
-  "versions": {"api": 1, "host": "0.10.0-6", "upstream": "v0.10.0"}
+  "versions": {"api": 1, "host": "0.10.0-7", "upstream": "v0.10.0"}
 }
 ```
 
@@ -746,7 +747,7 @@ Shared facts the builders rely on:
 - Build context is `latest/` (as in `../rstudio`). The Dockerfile copies `server/`, `host/` and
   `inject.sh` from it. `VERSION` and `UPSTREAM_REF` are outside the context and reach the build
   as build args.
-- `VERSION`: one line, `<upstream version>-<n>`, now `0.10.0-6`. `de/tool.json` (`version`,
+- `VERSION`: one line, `<upstream version>-<n>`, now `0.10.0-7`. `de/tool.json` (`version`,
   `container.image.tag`) and `de/app*.json` (`version`, `tools[0].version`) carry the same
   value; `pr.yml` fails when they differ.
 - `UPSTREAM_REF`: shell-sourceable `KEY=value` lines; the build args have the same names:
