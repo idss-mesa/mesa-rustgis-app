@@ -27,12 +27,14 @@ import (
 type hostTool struct {
 	name, description string
 	params            string // JSON Schema
+	typedOnly         bool   // takes words the user typed: not offered where those are unknown
 	note              func(args map[string]any) string
 	run               func(ctx context.Context, r *http.Request, args map[string]any) any
 }
 
 const (
 	toolRounds  = 8     // model replies per request that may call host tools
+	toolCalls   = 24    // host tool calls per request
 	toolResult  = 12000 // bytes of a result the model sees; its context is 32,768 tokens
 	previewSize = 3000
 	listMax     = 100
@@ -49,6 +51,9 @@ func (s *server) guide() string {
 	g := toolGuide
 	for _, f := range s.starts() {
 		g += "\n- " + f["label"] + ": " + f["path"]
+	}
+	if s.cfg.mesaMCP != "" {
+		g += mesaGuide
 	}
 	return g
 }
@@ -308,16 +313,16 @@ func (s *server) withTools(body []byte) (map[string]json.RawMessage, []json.RawM
 	}
 	ours := false
 	for _, t := range tools {
-		var d struct {
-			Function struct{ Name string }
-		}
-		_ = json.Unmarshal(t, &d)
-		ours = ours || d.Function.Name == "run_command"
+		ours = ours || toolName(t) == "run_command"
 	}
 	if !ours {
 		return nil, nil, false
 	}
+	_, known := typedWords(tools, messages)
 	for _, t := range s.tools {
+		if t.typedOnly && !known {
+			continue
+		}
 		d, _ := json.Marshal(map[string]any{"type": "function", "function": map[string]any{
 			"name": t.name, "description": t.description, "parameters": json.RawMessage(t.params)}})
 		tools = append(tools, d)
@@ -368,6 +373,12 @@ func tidy(messages []json.RawMessage) {
 	}
 }
 
+func toolName(def json.RawMessage) string {
+	var d struct{ Function struct{ Name string } }
+	_ = json.Unmarshal(def, &d)
+	return d.Function.Name
+}
+
 type toolCall struct {
 	ID       string `json:"id"`
 	Type     string `json:"type"`
@@ -383,16 +394,26 @@ type toolCall struct {
 // not be told their results, and the model repeats the others with them known.
 func (s *server) chatWithTools(ctx context.Context, r *http.Request, out *eventStream, req map[string]json.RawMessage, messages []json.RawMessage) {
 	byName := map[string]*hostTool{}
+	var offered []json.RawMessage
+	_ = json.Unmarshal(req["tools"], &offered)
+	// Taken before the loop, whose own messages are the model's.
+	words, known := typedWords(offered, messages)
+	ctx = context.WithValue(ctx, typedKey{}, words)
 	for i := range s.tools {
-		byName[s.tools[i].name] = &s.tools[i]
+		if t := &s.tools[i]; known || !t.typedOnly {
+			byName[t.name] = t
+		}
 	}
-	plain := req["tools"]
+	total := 0
 	for round := 1; ; round++ {
 		if round > toolRounds {
 			// RustGIS's tools stay, so that the model can finish; the host's do not.
-			var tools, rest []json.RawMessage
-			_ = json.Unmarshal(plain, &tools)
-			rest = tools[:max(0, len(tools)-len(s.tools))]
+			rest := []json.RawMessage{}
+			for _, t := range offered {
+				if byName[toolName(t)] == nil {
+					rest = append(rest, t)
+				}
+			}
 			req["tools"], _ = json.Marshal(rest)
 		}
 		req["messages"], _ = json.Marshal(messages)
@@ -436,8 +457,11 @@ func (s *server) chatWithTools(ctx context.Context, r *http.Request, out *eventS
 			t := byName[c.Function.Name]
 			var args map[string]any
 			var result any
+			total++
 			if json.Unmarshal([]byte(c.Function.Arguments), &args) != nil {
 				result = toolError("the arguments are not a JSON object")
+			} else if total > toolCalls {
+				result = toolError("used too often for one message; answer with what you have")
 			} else {
 				// The user sees what was read.
 				out.say("*› " + strings.NewReplacer("*", "", "\n", " ", "`", "").Replace(t.note(args)) + "*\n\n")
@@ -482,7 +506,7 @@ func (s *server) runTool(ctx context.Context, r *http.Request, t *hostTool, args
 		case <-tick.C:
 			out.ping()
 		case <-late.C:
-			return toolError("the Data Store took too long to answer")
+			return toolError("the tool took too long to answer")
 		}
 	}
 }

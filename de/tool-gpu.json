@@ -1,6 +1,6 @@
 {
   "name": "mesa-rustgis-gpu",
-  "version": "0.10.0-7-gpu",
+  "version": "0.10.0-8-gpu",
   "description": "MESA RustGIS (GPU): the RustGIS web GIS with a CyVerse Data Store panel, and an AI Assistant that runs on a local model (Ollama) on an NVIDIA GPU",
   "type": "interactive",
   "interactive": true,
@@ -8,7 +8,7 @@
   "container": {
     "image": {
       "name": "harbor.cyverse.org/vice/mesa-rustgis",
-      "tag": "0.10.0-7-gpu"
+      "tag": "0.10.0-8-gpu"
     },
     "network_mode": "bridge",
     "working_directory": "/home/rustgis/data-store",

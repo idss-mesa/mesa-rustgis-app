@@ -38,7 +38,7 @@ type config struct {
 	allowedHosts                                 []string
 	maxChunk, maxUpload, maxProject              int64
 	version, upstream, mode                      string
-	ollamaURL, ollamaReasoning                   string
+	ollamaURL, ollamaReasoning, mesaMCP          string
 	ollamaPing, toolTimeout                      time.Duration
 }
 
@@ -92,6 +92,7 @@ func loadConfig(lookup func(string) (string, bool)) (*config, error) {
 	}
 
 	c.ollamaReasoning = get("RGIS_OLLAMA_REASONING", "")
+	c.mesaMCP = get("RGIS_MESA_MCP", "")
 	// The GPU image's Ollama server. A set but unusable address is a mistake worth stopping for.
 	if v := get("RGIS_OLLAMA_URL", ""); v != "" {
 		u, err := url.Parse(v)
@@ -155,6 +156,9 @@ func newServer(c *config) *server {
 	)
 	if c.ollamaURL != "" {
 		s.tools = s.fileTools()
+		if c.mesaMCP != "" {
+			s.tools = append(s.tools, mesaTools(&mcpServer{command: c.mesaMCP})...)
+		}
 	}
 	return s
 }

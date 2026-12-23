@@ -26,6 +26,23 @@ RUN : "${OLLAMA_MODEL:?see gpu/MODEL; use make build-gpu}" "${OLLAMA_MODEL_SHA25
     echo "${OLLAMA_MODEL_SHA256}  /models/manifests/registry.ollama.ai/library/${OLLAMA_MODEL/:/\/}" | sha256sum -c - && \
     chmod -R u=rwX,go=rX /models
 
+# ---- mesa: the MESA MCP server (metadata and vocabulary), for the assistant's mesa_* tools ----
+# hadolint ignore=DL3006
+FROM ${CPU_IMAGE} AS mesa
+ARG MESA_MCP_COMMIT=7799332ace23b387efd7d4c4202ec10f2e74d1ba
+# hadolint ignore=DL3002
+USER root
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends ca-certificates git python3 python3-venv && \
+    rm -rf /var/lib/apt/lists/*
+COPY mesa-requirements.txt /tmp/mesa-requirements.txt
+RUN python3 -m venv /opt/mesa && \
+    /opt/mesa/bin/pip install --no-cache-dir --only-binary :all: --require-hashes -r /tmp/mesa-requirements.txt && \
+    /opt/mesa/bin/pip install --no-cache-dir --no-deps "git+https://github.com/idss-mesa/mesa-mcp@${MESA_MCP_COMMIT}" && \
+    /opt/mesa/bin/pip check && \
+    /opt/mesa/bin/pip uninstall -y pip && \
+    /opt/mesa/bin/mesa-mcp --help >/dev/null
+
 # hadolint ignore=DL3006
 FROM ${CPU_IMAGE} AS runtime
 
@@ -39,6 +56,10 @@ LABEL org.label-schema.name="CyVerse VICE MESA RustGIS (GPU)" \
       org.cyverse.mesa.rustgis.model="${OLLAMA_MODEL}"
 
 USER root
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends ca-certificates python3 && \
+    rm -rf /var/lib/apt/lists/*
+COPY --from=mesa /opt/mesa/ /opt/mesa/
 COPY --from=gpu-base /usr/local/lib/ollama/ /usr/local/lib/ollama/
 COPY --from=gpu-base /usr/local/bin/ollama /usr/local/bin/ollama.bin /usr/local/bin/cuda-probe /usr/local/bin/
 COPY --from=gpu-base /usr/local/cuda-13.4/compat/ /usr/local/cuda-13.4/compat/
@@ -60,6 +81,7 @@ ENV RGIS_VERSION=${VERSION} \
     RGIS_OLLAMA_URL=http://127.0.0.1:11434 \
     RGIS_OLLAMA_MODEL=${OLLAMA_MODEL} \
     RGIS_OLLAMA_REASONING=none \
+    RGIS_MESA_MCP=/opt/mesa/bin/mesa-mcp \
     OLLAMA_HOST=127.0.0.1:11434 \
     OLLAMA_MODELS=/opt/ollama/models \
     OLLAMA_NOPRUNE=1 \

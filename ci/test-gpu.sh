@@ -55,6 +55,12 @@ files=$(jq -nc --arg m "$model" --argjson t "${tool//set_basemap/run_command}" \
   sed -n 's/^data: {/{/p' | jq -rj '.choices[]?.delta.content // empty')
 check "the model reads the Data Store" "1 1" \
   "$(grep -c '› Listed /iplant/home/rgistest' <<<"$files") $(grep -v '›' <<<"$files" | grep -c 'points.geojson')"
+check "the MESA server starts and has the tools used" 3 \
+  "$( (echo '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"1"}}}'
+      echo '{"jsonrpc":"2.0","method":"notifications/initialized"}'
+      echo '{"jsonrpc":"2.0","id":2,"method":"tools/list"}'; sleep 4) |
+    docker exec -i "$c" env -i HOME=/nonexistent PATH=/usr/bin:/bin /opt/mesa/bin/mesa-mcp 2>/dev/null |
+    jq -r 'select(.id == 2) | .result.tools[].name' | grep -cx 'ds_get_metadata\|ds_search_metadata\|mesa_ols_search_terms')"
 check "another analysis is refused" 403 \
   "$(ask false | web -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -H 'Origin: https://x.cyverse.run' -d @- http://localhost:8080/ollama/v1/chat/completions)"
 check "Ollama's own API is not reachable" 404 "$(web -o /dev/null -w '%{http_code}' http://localhost:8080/ollama/api/tags)"
