@@ -29,6 +29,17 @@ The image is on Harbor, and **MESA RustGIS** has been public in the DE since 202
 
 Base image: Ubuntu 24.04 with `tini`. The server runs as `rustgis` (uid 1000) on port 8080; working directory `/home/rustgis/data-store`. There is no nginx, no terminal, no iRODS client and no credentials in the image: the DE's iRODS CSI driver provides the Data Store mount.
 
+## The GPU image
+
+`harbor.cyverse.org/vice/mesa-rustgis:<VERSION>-gpu` ([`gpu/`](gpu/)) is a different program for the DE app **MESA RustGIS (GPU)**. The web app draws in the user's browser, so a GPU on the server would do nothing for it. The GPU image runs upstream's native Linux build (the release `.deb`, pinned by SHA-256 in `UPSTREAM_REF`) on the MESA KASM GPU desktop, port 6901.
+
+- **Drawing.** RustGIS's own choice, Vulkan, crashes on the KasmVNC display. `rustgis-desktop` starts it with OpenGL ES through VirtualGL; [`gpu/egl-es-shim.c`](gpu/egl-es-shim.c) explains the small preload that needs. Measured on a Tesla T4 with the sample map: 206 fps against 73 in software, about 40% GPU load while panning. Without a GPU, or with `RUSTGIS_RENDER=software`, it draws in software.
+- **RustGIS's GPU map renderer** (a beta feature, off by default) is switched on.
+- **Data Store.** The file dialogs' sidebar has **My Data Store** and **Community Data**.
+- **From the base image:** the desktop, the agent CLIs, the Data Store tools and the metrics beacon.
+- **Build and publish from a GPU server**, since CI has no GPU to test on: `make build-gpu`, `GPU=0 make test-gpu`, `make push-gpu`. As for the CPU image, a version tag is written once.
+- **DE definitions:** `de/tool-gpu.json`, `de/app-gpu.json`, `de/app-docs-gpu.md`. Limits are those of the other Featured GPU apps: 1 to 4 A16 GPUs, 4 to 32 cores, 16 to 128 GiB, no tool time limit (`0`: VICE's default applies).
+
 ## Architecture
 
 ```mermaid

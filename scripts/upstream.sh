@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # upstream.sh — manage the pin on opengeos/RustGIS (UPSTREAM_REF) and the image version (VERSION).
 #
-#   upstream.sh bump [TAG]   pin a release (default: the newest), from its web zip
+#   upstream.sh bump [TAG]   pin a release (default: the newest), from its web zip and its amd64 .deb
 #   upstream.sh rebuild      raise n in VERSION: a changed image on the same upstream release
 #   upstream.sh checkout     M4
 #   upstream.sh apply        M4
@@ -41,8 +41,8 @@ set_version() {
   old=$(cat "$root/VERSION")
   echo "$new" > "$root/VERSION"
   for f in "$root"/de/*.json; do
-    sed "s/\"${old//./\\.}\"/\"$new\"/g" "$f" > "$f.tmp" && mv "$f.tmp" "$f"
-    grep -qF "\"$new\"" "$f" || die "${f#"$root"/} did not name version $old; set its version fields to $new by hand"
+    sed "s/\"${old//./\\.}\(-gpu\)\{0,1\}\"/\"$new\\1\"/g" "$f" > "$f.tmp" && mv "$f.tmp" "$f"
+    grep -qE "\"${new//./\\.}(-gpu)?\"" "$f" || die "${f#"$root"/} did not name version $old; set its version fields to $new by hand"
   done
   echo "VERSION $new (was $old); de/*.json follow"
 }
@@ -58,7 +58,7 @@ mentions() {
 }
 
 bump() {
-  local tag=${1:-} ver commit zip sha heads old_tag old_sha n
+  local tag=${1:-} ver commit zip sha deb_sha heads old_tag old_sha n
   for tool in curl git sha256sum unzip; do
     command -v "$tool" >/dev/null || die "$tool is required"
   done
@@ -79,6 +79,9 @@ bump() {
   curl -fsSL --retry 3 -o "$zip" "https://github.com/$upstream/releases/download/$tag/RustGIS-$ver-web.zip" ||
     die "release $tag has no RustGIS-$ver-web.zip"
   sha=$(sha256sum "$zip" | cut -d' ' -f1)
+  curl -fsSL --retry 3 -o "$tmp/rustgis.deb" "https://github.com/$upstream/releases/download/$tag/rustgis_${ver}_amd64.deb" ||
+    die "release $tag has no rustgis_${ver}_amd64.deb (the GPU image needs it)"
+  deb_sha=$(sha256sum "$tmp/rustgis.deb" | cut -d' ' -f1)
   # What the Dockerfile and inject.sh need from the bundle. awk counts without failing on zero.
   unzip -l "$zip" index.html >/dev/null 2>&1 || die "the $tag zip has no index.html at its top level"
   heads=$(unzip -p "$zip" index.html | awk '{ n += gsub(/<\/head>/, "&") } END { print n + 0 }')
@@ -87,15 +90,15 @@ bump() {
   # shellcheck source=/dev/null
   old_tag=$(. "$root/UPSTREAM_REF" && echo "$RUSTGIS_TAG")
   # shellcheck source=/dev/null
-  old_sha=$(. "$root/UPSTREAM_REF" && echo "$RUSTGIS_WEB_ZIP_SHA256")
-  if [ "$old_tag:$old_sha" = "$tag:$sha" ]; then
+  old_sha=$(. "$root/UPSTREAM_REF" && echo "$RUSTGIS_WEB_ZIP_SHA256:$RUSTGIS_DEB_SHA256")
+  if [ "$old_tag:$old_sha" = "$tag:$sha:$deb_sha" ]; then
     echo "already at $tag"
     return 0
   fi
   # Same tag, new zip: upstream replaced the asset. Count it as a rebuild of ours.
   n=1
   if [ "$old_tag" = "$tag" ]; then n=$(next_n); fi
-  printf 'RUSTGIS_TAG=%s\nRUSTGIS_COMMIT=%s\nRUSTGIS_WEB_ZIP_SHA256=%s\n' "$tag" "$commit" "$sha" > "$root/UPSTREAM_REF"
+  printf 'RUSTGIS_TAG=%s\nRUSTGIS_COMMIT=%s\nRUSTGIS_WEB_ZIP_SHA256=%s\nRUSTGIS_DEB_SHA256=%s\n' "$tag" "$commit" "$sha" "$deb_sha" > "$root/UPSTREAM_REF"
   echo "pinned $tag ($commit)"
   set_version "$ver-$n"
   if [ "$old_tag" != "$tag" ]; then mentions "${old_tag#v}"; fi

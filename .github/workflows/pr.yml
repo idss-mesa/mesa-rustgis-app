@@ -31,23 +31,31 @@ jobs:
           dockerfile: latest/Dockerfile
           config: .hadolint.yaml
           failure-threshold: warning
+      - name: Lint the GPU Dockerfile (hadolint)
+        uses: hadolint/hadolint-action@v3.1.0
+        with:
+          dockerfile: gpu/Dockerfile
+          config: .hadolint.yaml
+          failure-threshold: warning
       - name: Lint shell scripts (shellcheck)
         run: >-
-          shellcheck latest/inject.sh latest/rgis-entry.sh ci/test-cpu.sh ci/fixtures/make-data-store.sh
+          shellcheck latest/inject.sh latest/rgis-entry.sh gpu/rustgis-desktop.sh ci/test-cpu.sh ci/test-gpu.sh ci/fixtures/make-data-store.sh
           ci/fixtures/make-range-fixtures.sh scripts/upstream.sh scripts/push.sh
       - name: DE definitions are valid JSON and name this version
         run: |
-          v=$(cat VERSION)
           fail=0
-          # same FILE JQ_FILTER — the two version fields of FILE must equal VERSION.
+          # same FILE JQ_FILTER — the two version fields of FILE must equal VERSION (VERSION-gpu
+          # in the GPU definitions).
           same() {
+            v=$(cat VERSION)
+            case "$1" in *-gpu.json) v="$v-gpu" ;; esac
             got=$(jq -r "$2" "$1") || got="not valid JSON"
             if [ "$got" != "$v $v" ]; then
               echo "::error file=$1::version fields are '$got', VERSION is '$v' (scripts/upstream.sh bump and rebuild set them)"
               fail=1
             fi
           }
-          same de/tool.json '.version + " " + .container.image.tag'
+          for f in de/tool*.json; do same "$f" '.version + " " + .container.image.tag'; done
           for f in de/app*.json; do same "$f" '.version + " " + .tools[0].version'; done
           exit "$fail"
 

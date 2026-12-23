@@ -10,6 +10,7 @@ its tool are registered and public; the M2 checks (`docs/verification.md` part 2
 | `app.json` | `POST /apps/de`: the app **MESA RustGIS**, no parameters. |
 | `app-readonly.json` | `POST /apps/de`: **MESA RustGIS (read-only)**, the same tool with `RGIS_READONLY=1`. |
 | `app-docs.md` | The app documentation, in the DE's template. |
+| `tool-gpu.json`, `app-gpu.json`, `app-docs-gpu.md` | The same for **MESA RustGIS (GPU)**. The GPU fields and `container_devices` are for DE administrators only: create the tool with `POST /tools`, then `PATCH /admin/tools/<id>` with its `container` and `time_limit_seconds`. |
 
 ```bash
 T=https://de.cyverse.org/terrain

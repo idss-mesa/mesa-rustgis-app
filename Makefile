@@ -18,6 +18,12 @@ build:            ## the pins in VERSION and UPSTREAM_REF reach the build as bui
 		$(shell sed -n 's/^\([A-Z0-9_]*=.*\)/--build-arg \1/p' UPSTREAM_REF) \
 		-t "$(repotag)" -t "$(repo):$(version)" --load "$(context)/"
 
+build-gpu:        ## RustGIS desktop on the MESA KASM GPU desktop (about 28 GB, most of it the base)
+	docker buildx build --platform "$(platform)" \
+		--build-arg VERSION="$(version)-gpu" \
+		$(shell sed -n 's/^\([A-Z0-9_]*=.*\)/--build-arg \1/p' UPSTREAM_REF) \
+		-t "$(repo):gpu" -t "$(repo):$(version)-gpu" --load gpu/
+
 test-server:      ## go vet + go test in a container, as root and as the image user (the host's Go is not used)
 	docker run --rm -v "$(CURDIR)/latest/server:/src:ro" -w /src -e GOFLAGS=-buildvcs=false \
 		"$(go_image)" sh -c 'go vet ./... && go test ./...'
@@ -27,11 +33,16 @@ test-server:      ## go vet + go test in a container, as root and as the image u
 test:             ## image smoke test: run `make build` first
 	ci/test-cpu.sh "$(repotag)"
 
+test-gpu:         ## GPU image smoke test (NVIDIA GPU and container toolkit; GPU=<index>)
+	ci/test-gpu.sh "$(repo):gpu"
+
 lint:
 	docker run --rm -i -v "$(CURDIR)/.hadolint.yaml:/.hadolint.yaml:ro" "$(hadolint_image)" \
 		hadolint --config /.hadolint.yaml - < "$(context)/Dockerfile"
+	docker run --rm -i -v "$(CURDIR)/.hadolint.yaml:/.hadolint.yaml:ro" "$(hadolint_image)" \
+		hadolint --config /.hadolint.yaml - < gpu/Dockerfile
 	docker run --rm -v "$(CURDIR):/mnt:ro" -w /mnt "$(shellcheck_image)" \
-		latest/inject.sh latest/rgis-entry.sh ci/test-cpu.sh ci/fixtures/make-data-store.sh ci/fixtures/make-range-fixtures.sh \
+		latest/inject.sh latest/rgis-entry.sh gpu/rustgis-desktop.sh ci/test-cpu.sh ci/test-gpu.sh ci/fixtures/make-data-store.sh ci/fixtures/make-range-fixtures.sh \
 		scripts/upstream.sh scripts/push.sh
 
 # The fixture is built inside the image as root and handed to uid 1000, so it works whatever the
@@ -49,7 +60,10 @@ run: fixture      ## loopback only: rgis-host has no login outside VICE
 push:             ## :latest always; :<VERSION> only while Harbor does not have it (it is never moved)
 	scripts/push.sh "$(repo)" "$(version)"
 
+push-gpu:         ## from a GPU server, after `make test-gpu`: CI has no GPU to test on
+	scripts/push.sh "$(repo)" "$(version)-gpu" gpu
+
 rmi:
 	docker rmi "$(repotag)" "$(repo):$(version)"
 
-.PHONY: build test-server test lint fixture run push rmi
+.PHONY: build build-gpu test-gpu push-gpu test-server test lint fixture run push rmi
