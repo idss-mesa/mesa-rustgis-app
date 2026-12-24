@@ -13,7 +13,7 @@ plan and nothing in it is implemented.
 | File | Content | Now |
 |---|---|---|
 | `UPSTREAM_REF` | `RUSTGIS_TAG`, `RUSTGIS_COMMIT`, `RUSTGIS_WEB_ZIP_SHA256`: shell-sourceable `KEY=value` lines, passed to the build as build args of the same names | `v0.6.0`, `6db08fe7203a54d568deeefcc21f6a7dcc38f26a`, `302bbf07…d152` |
-| `VERSION` | `<upstream version>-<n>`. `n` starts at 1 for each upstream version and counts this repository's releases on it | `0.10.0-8` |
+| `VERSION` | `<upstream version>-<n>`. `n` starts at 1 for each upstream version and counts this repository's releases on it | `0.10.0-9` |
 
 - The zip is `https://github.com/opengeos/RustGIS/releases/download/<tag>/RustGIS-<version>-web.zip`.
   The build downloads it and fails unless its SHA-256 equals `RUSTGIS_WEB_ZIP_SHA256`.
@@ -53,6 +53,7 @@ relied on, with where they were read at v0.6.0 and re-checked at v0.10.0 (line n
 | `?project=<url>`: one plain `GET`; project named from the last URL segment, not decoded; a raw space in the address is refused | `lib.rs` (~3133, ~5377 at v0.6.0; not re-read at v0.10.0) | project route, overlay URL builders | browser pass B19 |
 | A saved `.rgis` keeps URLs only for layers read by range; layers downloaded whole are stored in the project | a project saved at v0.6.0 | project route (what there is to rewrite) | browser pass B19 |
 | In an assistant request, what RustGIS adds to a user's message comes before the user's text, closed by `</summary of the earlier conversation>`, `</map>` or `</mentioned_layers>`; only the main assistant has the `delegate` tool | `crates/assistant/src/` `agent.rs`, `compact.rs`, `mentions.rs` | `typedWords` in `latest/server/mesa.go`, which decides what may go to the internet | read; compare the tags |
+| The assistant's requests go through `window.fetch(url, init)` with a string address and `credentials: "omit"` | `apps/rustgis-web/src/web.rs` (`http`) | the wrapper in `gpu/rustgis-ollama.js`; without it the DE's login refuses them | read; then ask the assistant something in the DE, since no local test has the real login in front |
 | `layer.addUrl` answers `{"pending": true, "url": …}` while it downloads | seen in the browser | `tidy` in `latest/server/tools.go` | ask the assistant to add a file |
 | `webgl`, `gpu`, `lang` query parameters | `web.rs` | carried over by the overlay | read |
 | Data requests must not be redirected | `web.rs` fetch code | no-redirect rule | read; rule holds regardless |

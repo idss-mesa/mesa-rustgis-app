@@ -217,7 +217,7 @@ A query string that does not parse, or that gives a parameter more than once, is
     {"id": "scratch", "label": "Session Scratch", "path": "/scratch", "writable": true, "exists": true}
   ],
   "limits": {"maxChunk": 8388608, "maxUpload": 0, "maxProject": 268435456, "maxOpen": 16},
-  "versions": {"api": 1, "host": "0.10.0-8", "upstream": "v0.10.0"}
+  "versions": {"api": 1, "host": "0.10.0-9", "upstream": "v0.10.0"}
 }
 ```
 
@@ -748,7 +748,7 @@ Shared facts the builders rely on:
 - Build context is `latest/` (as in `../rstudio`). The Dockerfile copies `server/`, `host/` and
   `inject.sh` from it. `VERSION` and `UPSTREAM_REF` are outside the context and reach the build
   as build args.
-- `VERSION`: one line, `<upstream version>-<n>`, now `0.10.0-8`. `de/tool.json` (`version`,
+- `VERSION`: one line, `<upstream version>-<n>`, now `0.10.0-9`. `de/tool.json` (`version`,
   `container.image.tag`) and `de/app*.json` (`version`, `tools[0].version`) carry the same
   value; `pr.yml` fails when they differ.
 - `UPSTREAM_REF`: shell-sourceable `KEY=value` lines; the build args have the same names:

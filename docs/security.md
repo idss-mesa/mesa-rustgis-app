@@ -280,6 +280,10 @@ internet shows its destination and waits for the user, and replies never load im
 (read in v0.10.0's source). A user who chooses **Full access** gives this up until the page is
 reloaded.
 
+RustGIS sends the assistant's requests without cookies. `gpu/rustgis-ollama.js` adds the session
+cookie to those for this analysis's own `/ollama/v1/`, which vice-proxy requires; requests to a
+provider elsewhere still go without. The guard on `/ollama` refuses other analyses' pages as before.
+
 The `mesa_*` tools run mesa-mcp as a child process with an empty environment and no login, so it
 sees public data only; three of its tools are called, all read-only. Folder metadata leaves out
 CyVerse's `ipc` entries, which name project members. `mesa_vocabulary` sends its search words to
