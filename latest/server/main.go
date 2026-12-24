@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"math"
 	"net"
 	"net/http"
 	"net/url"
@@ -104,21 +105,22 @@ func loadConfig(lookup func(string) (string, bool)) (*config, error) {
 
 	var ping, toolTimeout int64
 	for _, n := range []struct {
-		key      string
-		def, min int64
-		dst      *int64
+		key           string
+		def, min, max int64
+		dst           *int64
 	}{
-		{"RGIS_MAX_CHUNK", 8 << 20, minChunk, &c.maxChunk},
-		{"RGIS_MAX_UPLOAD", 0, 0, &c.maxUpload},
-		{"RGIS_OLLAMA_PING_MS", 10000, 1, &ping},
-		{"RGIS_TOOL_TIMEOUT_MS", 20000, 1, &toolTimeout},
-		{"RGIS_MAX_PROJECT", 256 << 20, 0, &c.maxProject},
+		{"RGIS_MAX_CHUNK", 8 << 20, minChunk, math.MaxInt64, &c.maxChunk},
+		{"RGIS_MAX_UPLOAD", 0, 0, math.MaxInt64, &c.maxUpload},
+		// A day at most: a larger number of milliseconds can pass the end of a time.Duration.
+		{"RGIS_OLLAMA_PING_MS", 10000, 1, 86400000, &ping},
+		{"RGIS_TOOL_TIMEOUT_MS", 20000, 1, 86400000, &toolTimeout},
+		{"RGIS_MAX_PROJECT", 256 << 20, 0, math.MaxInt64, &c.maxProject},
 	} {
 		*n.dst = n.def
 		if v := get(n.key, ""); v != "" {
 			i, err := strconv.ParseInt(v, 10, 64)
-			if err != nil || i < n.min {
-				return nil, fmt.Errorf("%s: %q is not an integer of at least %d", n.key, v, n.min)
+			if err != nil || i < n.min || i > n.max {
+				return nil, fmt.Errorf("%s: %q is not an integer from %d to %d", n.key, v, n.min, n.max)
 			}
 			*n.dst = i
 		}

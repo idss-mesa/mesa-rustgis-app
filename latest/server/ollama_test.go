@@ -4,6 +4,7 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -62,6 +63,14 @@ func TestOllamaIsAbsentWithoutAnAddress(t *testing.T) {
 func TestOllamaDown(t *testing.T) {
 	e := newEnv(t, "RGIS_OLLAMA_URL", "http://127.0.0.1:1")
 	wantErr(t, e.do("POST", chat, []byte(`{"stream":true}`), jsonType...), 503, "model_unavailable")
+}
+
+func TestOllamaPingIsBounded(t *testing.T) {
+	for _, v := range []string{"0", "86400001", "9223372036854775807"} {
+		if _, err := loadConfig(lookupMap(map[string]string{"RGIS_OLLAMA_PING_MS": v})); err == nil {
+			t.Errorf("%s was accepted", v)
+		}
+	}
 }
 
 func TestOllamaAddressIsChecked(t *testing.T) {
@@ -155,7 +164,9 @@ func TestOllamaReasoning(t *testing.T) {
 		{`not json`, "none", `not json`},
 		{`null`, "none", `null`},
 	} {
-		if got := string(withReasoning([]byte(c[0]), c[1])); got != c[2] {
+		var m map[string]json.RawMessage
+		_ = json.Unmarshal([]byte(c[0]), &m)
+		if got := string(withReasoning([]byte(c[0]), m, c[1])); got != c[2] {
 			t.Errorf("%s with %q: %s", c[0], c[1], got)
 		}
 	}
