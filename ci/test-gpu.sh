@@ -32,6 +32,16 @@ check "the page is served before the model is ready" "200 0" \
 check "the page chooses the model" 1 "$(web http://localhost:8080/host/rustgis-ollama.js | grep -c "model_ollama: \"$model\"")"
 check "the settings script comes before the app" 1 \
   "$(web http://localhost:8080/ | grep -c 'rustgis-ollama.js"></script><link rel="stylesheet" href="/host/rustgis-host.css"')"
+# RustGIS sends the assistant's requests without cookies; behind the DE's login they need one, and
+# no other address may get one.
+check "only the assistant's requests here carry the login cookie" "same-origin omit omit POST" \
+  "$({ echo 'const seen = []; globalThis.location = { origin: "https://a.test" }; globalThis.localStorage = { getItem: () => "x" };
+      globalThis.window = { fetch: (u, i) => seen.push(i) };'
+    web http://localhost:8080/host/rustgis-ollama.js
+    echo 'for (const u of ["https://a.test/ollama/v1/chat/completions", "https://a.test.evil/ollama/v1/x", "https://api.test/v1"])
+      window.fetch(u, { method: "POST", credentials: "omit" });
+      console.log(...seen.map((i) => i.credentials), seen[0].method);'
+  } | docker run --rm -i --network none "${NODE_IMAGE:-node:22.23.4-slim@sha256:5ec23b7c622b00547753bc6ffd78085dd868a68aeb41c8e0a1418f033e13d96d}" -)"
 check "gzip and plain pages agree" yes \
   "$([ "$(web http://localhost:8080/ | sha256sum)" = "$(web --compressed http://localhost:8080/ | sha256sum)" ] && echo yes)"
 

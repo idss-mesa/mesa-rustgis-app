@@ -2,13 +2,13 @@
   "system_id": "de",
   "name": "MESA RustGIS (GPU)",
   "description": "RustGIS, a full GIS in your browser, with your CyVerse Data Store and an AI Assistant that runs privately on an NVIDIA GPU in your analysis.",
-  "version": "0.10.0-8-gpu",
+  "version": "0.10.0-9-gpu",
   "tools": [
     {
       "id": "REPLACE_WITH_TOOL_ID",
       "name": "mesa-rustgis-gpu",
       "type": "interactive",
-      "version": "0.10.0-8-gpu",
+      "version": "0.10.0-9-gpu",
       "interactive": true
     }
   ],

@@ -33,7 +33,7 @@ Base image: Ubuntu 26.04 with `tini`. The server runs as `rustgis` (uid 1000) on
 
 `harbor.cyverse.org/vice/mesa-rustgis:<VERSION>-gpu` ([`gpu/`](gpu/)), for the DE app **MESA RustGIS (GPU)**, is the CPU image plus [Ollama](https://ollama.com) and a model for RustGIS's **AI Assistant**. The page, the Data Store panel, the port and the working directory are the same. Maps draw in the user's browser in both; the server's GPU runs the model.
 
-- **Nothing to set up.** `gpu/rustgis-ollama.js` chooses the model in the assistant's settings before RustGIS starts. A provider, address, model or pause setting the user has saved is kept.
+- **Nothing to set up.** `gpu/rustgis-ollama.js` chooses the model in the assistant's settings before RustGIS starts. A provider, address, model or pause setting the user has saved is kept. It also adds the DE's login cookie to the assistant's requests to this analysis, which RustGIS sends without one.
 - **Private.** Ollama listens on loopback only. `rgis-host` passes on two calls, `GET /ollama/v1/models` and `POST /ollama/v1/chat/completions`, under the same origin checks as `/fs`; everything else is 404, because Ollama has no login and its other calls change models. Ollama's cloud models are switched off. Prompts stay in the analysis unless the user picks another provider; a vocabulary lookup sends its search word (only words the user typed) out.
 - **Reads the Data Store.** `rgis-host` gives the model three read-only tools next to RustGIS's own, `datastore_list`, `datastore_find` and `datastore_info` (`latest/server/tools.go`), and answers their calls itself; RustGIS cannot connect to MCP servers. They see what the Data Store panel sees, under the same path rules. Each use is shown in the reply. Adding a file to the map goes through RustGIS, which asks the user first.
 - **Reads MESA metadata and vocabularies.** `mesa_metadata`, `mesa_find_by_metadata` and `mesa_vocabulary` call three read-only tools of [mesa-mcp](https://github.com/idss-mesa/mesa-mcp), which `rgis-host` runs as a child process without a login: public data only, and none of its other tools can be reached. `mesa_vocabulary` asks the EBI Ontology Lookup Service on the internet. The version is pinned by commit in `gpu/Dockerfile` and its dependencies by hash in `gpu/mesa-requirements.txt`.
@@ -177,7 +177,7 @@ The definitions are in [`de/`](de/): `tool.json`, `app.json`, `app-readonly.json
 | Setting | Value |
 | --- | --- |
 | DE app | **MESA RustGIS** (public, id `41755840-fe37-11f1-b047-008cfa5ae3e1`) |
-| DE tool | `mesa-rustgis`, version = the image tag (`0.10.0-8`) |
+| DE tool | `mesa-rustgis`, version = the image tag (`0.10.0-9`) |
 | Image | `harbor.cyverse.org/vice/mesa-rustgis:<VERSION>` |
 | Type | interactive (`interactive: true`) |
 | Network mode | `bridge` |
