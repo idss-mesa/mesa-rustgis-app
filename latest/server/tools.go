@@ -304,10 +304,9 @@ func plainText(b []byte) (string, bool) {
 // withTools adds the host tools to a chat request from the assistant itself,
 // told by a tool of RustGIS's. A request without tools (a summary of the
 // conversation) is left alone.
-func (s *server) withTools(body []byte) (map[string]json.RawMessage, []json.RawMessage, bool) {
-	var req map[string]json.RawMessage
+func (s *server) withTools(req map[string]json.RawMessage) (map[string]json.RawMessage, []json.RawMessage, bool) {
 	var tools, messages []json.RawMessage
-	if len(s.tools) == 0 || json.Unmarshal(body, &req) != nil ||
+	if len(s.tools) == 0 || req == nil ||
 		json.Unmarshal(req["tools"], &tools) != nil || json.Unmarshal(req["messages"], &messages) != nil {
 		return nil, nil, false
 	}

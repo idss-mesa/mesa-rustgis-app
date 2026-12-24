@@ -19,6 +19,9 @@ build:            ## the pins in VERSION and UPSTREAM_REF reach the build as bui
 		-t "$(repotag)" -t "$(repo):$(version)" --load "$(context)/"
 
 build-gpu: build  ## the CPU image plus Ollama and the AI Assistant's model (gpu/MODEL)
+	@# Only the docker driver takes the CPU image just built; the others pull that tag from Harbor.
+	@docker buildx inspect | grep -q '^Driver: *docker$$' || \
+		{ echo "build-gpu: the buildx builder in use must have the docker driver (docker buildx use default)" >&2; exit 1; }
 	docker buildx build --platform "$(platform)" \
 		--build-arg CPU_IMAGE="$(repo):$(version)" \
 		--build-arg VERSION="$(version)-gpu" \

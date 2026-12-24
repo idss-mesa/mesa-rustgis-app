@@ -73,12 +73,13 @@ expect() {
 
 # start NAME DOCKER_ARGS... — a container as VICE runs it: uid 1000, read-only root filesystem, a
 # writable working directory and /tmp (the metrics beacon keeps its lock there). The short health interval lets the run see the health status.
+# RGIS_OLLAMA=off: on the GPU image no model is loaded for these checks (ci/test-gpu.sh has its own).
 start() {
   local name=$1
   shift
   docker run -d --name "$name" --user 1000 --read-only --health-interval=2s \
     --tmpfs /home/rustgis/data-store:uid=1000,gid=1000,mode=0755 --tmpfs /tmp \
-    -p 127.0.0.1::8080 "$@" "$img" >/dev/null
+    -e RGIS_OLLAMA=off -p 127.0.0.1::8080 "$@" "$img" >/dev/null
 }
 
 # base_of NAME — wait for /healthz and print the container's base URL (the host port is assigned

@@ -39,7 +39,7 @@ Base image: Ubuntu 26.04 with `tini`. The server runs as `rustgis` (uid 1000) on
 - **Reads MESA metadata and vocabularies.** `mesa_metadata`, `mesa_find_by_metadata` and `mesa_vocabulary` call three read-only tools of [mesa-mcp](https://github.com/idss-mesa/mesa-mcp), which `rgis-host` runs as a child process without a login: public data only, and none of its other tools can be reached. `mesa_vocabulary` asks the EBI Ontology Lookup Service on the internet. The version is pinned by commit in `gpu/Dockerfile` and its dependencies by hash in `gpu/mesa-requirements.txt`.
 - **Model:** `gemma4:12b` (Apache-2.0), in the image, pinned by manifest checksum in [`gpu/MODEL`](gpu/MODEL). It uses about 9 GB of a 16 GB GPU with a 32,768-token context. On eight map requests asked twice with RustGIS's real tools (2026-12-23, Tesla T4), the first step was right 16 of 16 times; `gpt-oss:20b` got 14 (one of its misses a time-out while loading) and `qwen3.5:9b` 10 to 12, inventing tools. Repeat such a test before changing it.
 - **Reasoning is off** (`RGIS_OLLAMA_REASONING=none`), because RustGIS has no setting for it with Ollama and small models can reason for minutes.
-- **Start-up:** the map opens at once; the model takes about 1.5 minutes to be ready (measured on a T4). Questions asked earlier wait. Ollama's log is `/tmp/ollama.log`.
+- **Start-up:** the map opens at once; the model takes about 1.5 minutes to be ready (measured on a T4). Questions asked earlier wait. If Ollama stops it is started again and the model loaded again. Ollama's log is `/tmp/ollama.log`.
 - **Without a GPU** the model runs on the CPU, slowly.
 - **Build and publish from a GPU server**, since CI has no GPU to test on: `make build-gpu`, `GPU=0 make test-gpu`, `make push-gpu`. As for the CPU image, a version tag is written once.
 - **DE definitions:** `de/tool-gpu.json`, `de/app-gpu.json`, `de/app-docs-gpu.md`. Limits are those of the other Featured GPU apps: 1 to 4 A16 GPUs, 4 to 32 cores, 16 to 128 GiB, no tool time limit (`0`: VICE's default applies).
@@ -177,7 +177,7 @@ The definitions are in [`de/`](de/): `tool.json`, `app.json`, `app-readonly.json
 | Setting | Value |
 | --- | --- |
 | DE app | **MESA RustGIS** (public, id `41755840-fe37-11f1-b047-008cfa5ae3e1`) |
-| DE tool | `mesa-rustgis`, version = the image tag (`0.10.0-9`) |
+| DE tool | `mesa-rustgis`, version = the image tag (`0.10.0-10`) |
 | Image | `harbor.cyverse.org/vice/mesa-rustgis:<VERSION>` |
 | Type | interactive (`interactive: true`) |
 | Network mode | `bridge` |

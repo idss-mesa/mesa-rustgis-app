@@ -77,9 +77,11 @@ check "Ollama's own API is not reachable" 404 "$(web -o /dev/null -w '%{http_cod
 check "Ollama listens on loopback only" 0100007F:2CAA \
   "$(docker exec "$c" cat /proc/net/tcp /proc/net/tcp6 | awk '$4 == "0A" && $2 ~ /:2CAA$/ {print $2}' | paste -sd,)"
 
-docker exec "$c" sh -c 'kill $(grep -l "^Name:.ollama" /proc/[0-9]*/status | head -1 | cut -d/ -f3)'
-sleep 9
-check "Ollama is started again when it stops" "$model" "$(web http://localhost:8080/ollama/v1/models | jq -r '.data[].id')"
+# The server, not the model's runner, which has "ollama" in its name too.
+docker exec "$c" pkill -f 'ollama[^ ]* serve$'
+for _ in $(seq 180); do [ "$(docker logs "$c" 2>&1 | grep -c 'is ready$')" -ge 2 ] && break; sleep 1; done
+check "Ollama is started again when it stops, with its model" "1 2 $model 1" \
+  "$(docker logs "$c" 2>&1 | grep -c 'ollama stopped') $(docker logs "$c" 2>&1 | grep -c 'is ready$') $(web http://localhost:8080/ollama/v1/models | jq -r '.data[].id') $(docker exec "$c" ollama ps | grep -c '100% GPU')"
 check "the metrics beacon lists the GPU" 1 \
   "$(docker logs "$c" 2>/dev/null | sed -n 's/^MESA_METRICS v1 //p' | tail -1 | jq -r '.gpus | length')"
 check "Ollama's output stays out of the container log" 0 "$(docker logs "$c" 2>&1 | grep -c 'GIN\|llama_\|print_timing')"

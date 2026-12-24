@@ -62,18 +62,18 @@ func (s *server) serveOllama(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	body = withReasoning(body, s.cfg.ollamaReasoning)
+	// The request is read once: with its pictures it can be tens of megabytes.
+	var chat map[string]json.RawMessage
+	_ = json.Unmarshal(body, &chat)
+	body = withReasoning(body, chat, s.cfg.ollamaReasoning)
+	stream := string(chat["stream"]) == "true"
 
 	// The browser going away ends the request, and with it the model's work.
 	ctx, cancel := context.WithCancel(r.Context())
 	defer cancel()
-	var opts struct {
-		Stream bool `json:"stream"`
-	}
-	_ = json.Unmarshal(body, &opts)
-	out := &eventStream{w: w, rc: http.NewResponseController(w), plain: !opts.Stream}
-	if opts.Stream {
-		if req, messages, ok := s.withTools(body); ok {
+	out := &eventStream{w: w, rc: http.NewResponseController(w), plain: !stream}
+	if stream {
+		if req, messages, ok := s.withTools(chat); ok {
 			s.chatWithTools(ctx, r, out, req, messages)
 			return
 		}
@@ -87,7 +87,7 @@ func (s *server) serveOllama(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer resp.Body.Close()
-	if !opts.Stream || resp.StatusCode != http.StatusOK {
+	if !stream || resp.StatusCode != http.StatusOK {
 		out.pass(resp)
 		return
 	}
@@ -169,10 +169,10 @@ func (s *server) askOllama(ctx context.Context, method, path string, body []byte
 
 // withReasoning asks for effort where the request names none. RustGIS sends
 // none to Ollama and has no setting for it, and a small model left to itself
-// can reason for minutes before a one-line answer.
-func withReasoning(body []byte, effort string) []byte {
-	var m map[string]json.RawMessage
-	if effort == "" || json.Unmarshal(body, &m) != nil || m == nil {
+// can reason for minutes before a one-line answer. m is body, read; the effort
+// is added to both.
+func withReasoning(body []byte, m map[string]json.RawMessage, effort string) []byte {
+	if effort == "" || m == nil {
 		return body
 	}
 	if _, set := m["reasoning_effort"]; set {

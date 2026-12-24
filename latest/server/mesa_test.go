@@ -128,7 +128,9 @@ func TestMesaToolsAreOfferedOnlyWithTheServer(t *testing.T) {
 	e := newEnv(t, "RGIS_OLLAMA_URL", "http://127.0.0.1:1", "RGIS_MESA_MCP", "/x")
 	cfg, _ := loadConfig(lookupMap(e.vars))
 	s := newServer(cfg)
-	_, _, ok := s.withTools([]byte(assistantChat))
+	var chat map[string]json.RawMessage
+	_ = json.Unmarshal([]byte(assistantChat), &chat)
+	_, _, ok := s.withTools(chat)
 	if !ok || len(s.tools) != 6 || !strings.Contains(s.guide(), "mesa_vocabulary") {
 		t.Errorf("%d tools", len(s.tools))
 	}
